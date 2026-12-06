@@ -263,6 +263,26 @@ function assertStatic(project: string): void {
     ...Object.keys(pkg.dependencies || {}),
     ...Object.keys(pkg.devDependencies || {}),
   ]);
+  const serverFiles = readFiles(project).filter((file) =>
+    /[\\/]src[\\/]server\.(?:ts|js)$/.test(file),
+  );
+  if (serverFiles.length !== 1)
+    throw new Error(
+      `Expected one generated server entry, found ${serverFiles.length}`,
+    );
+  const serverSource = readFileSync(serverFiles[0]!, "utf8").trimStart();
+  const packageJson = JSON.parse(
+    readFileSync(join(project, "package.json"), "utf8"),
+  ) as { type?: string };
+  const dotenvLoad =
+    packageJson.type !== "module"
+      ? "require('dotenv/config')"
+      : "import 'dotenv/config'";
+  const dotenvIndex = serverSource.indexOf(dotenvLoad);
+  if (dotenvIndex !== 0 || serverSource.indexOf("process.env") < dotenvIndex)
+    throw new Error(
+      `${relative(project, serverFiles[0]!)} must load dotenv before reading process.env`,
+    );
   const builtins = new Set([
     "assert",
     "buffer",
@@ -776,10 +796,23 @@ async function dynamicRun(
     if (database) env.DATABASE_URL = database;
     if (combo.orm === "mongoose" && !database)
       throw new Error("Mongoose run has no test database URL");
+    let runtimeEnv = env;
+    if (combo.orm === "mongoose" && combo.lang === "js" && combo.cjs) {
+      const customDatabase = database!.replace(
+        /\/[^/?]+(?=\?|$)/,
+        `/excli_env_check_${index}`,
+      );
+      writeFileSync(
+        join(project, ".env"),
+        `PORT=3000\nDATABASE_URL=${customDatabase}\n`,
+      );
+      runtimeEnv = { ...env };
+      delete runtimeEnv.DATABASE_URL;
+    }
     await testAndBuild(project, manager, combo, combo.id, env);
     const productionCache = await cachedNodeModules(project, manager, true);
     installCachedNodeModules(project, productionCache);
-    const first = await startServer(project, manager, env);
+    const first = await startServer(project, manager, runtimeEnv);
     server = first.child;
     const base = `http://127.0.0.1:${port}`;
     await awaitHttp(`${base}/health`, server);
@@ -818,7 +851,7 @@ async function dynamicRun(
     stopServer(server);
     server = undefined;
     await new Promise((resolve) => setTimeout(resolve, 500));
-    server = (await startServer(project, manager, env)).child;
+    server = (await startServer(project, manager, runtimeEnv)).child;
     await awaitHttp(`${base}/health`, server);
     const persisted = (await (await fetch(`${base}/users`)).json()) as Array<{
       id: string | number;
@@ -939,8 +972,18 @@ export async function runE2e(
       readdirSync(packDir).find((file) => file.endsWith(".tgz"))!,
     );
     void tarball;
+    const fastRuntime = combos.slice(0, Math.min(6, combos.length));
+    const mongooseCjs = combos.find(
+      (combo) => combo.orm === "mongoose" && combo.lang === "js" && combo.cjs,
+    );
     const runtime = options.fast
-      ? combos.slice(0, Math.min(6, combos.length))
+      ? [
+          ...fastRuntime,
+          ...(mongooseCjs &&
+          !fastRuntime.some((row) => row.id === mongooseCjs.id)
+            ? [mongooseCjs]
+            : []),
+        ]
       : uniqueRuntime(combos);
     const runtimeKeys = new Set(runtime.map((combo) => combo.id));
     const staticOnly = combos.filter((combo) => !runtimeKeys.has(combo.id));

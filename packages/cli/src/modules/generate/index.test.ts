@@ -161,6 +161,7 @@ declare module 'express' {
   const express: ExpressFactory;
   export default express;
 }
+declare module 'dotenv/config';
 declare const process: { env: Record<string, string | undefined>; exitCode?: number };
 declare module 'node:crypto' { export function randomUUID(): string; }
 declare module 'node:test' { export function test(name: string, fn: () => unknown): void; }
@@ -553,6 +554,7 @@ declare module 'express' {
   const express: ExpressFactory;
   export default express;
 }
+declare module 'dotenv/config';
 `,
     );
     writeFileSync(

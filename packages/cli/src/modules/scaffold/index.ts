@@ -514,7 +514,10 @@ function repositoryCode(o: ScaffoldOptions): string {
   );
 }
 function packageDeps(o: ScaffoldOptions) {
-  const dependencies: Record<string, string> = { express: versions.express };
+  const dependencies: Record<string, string> = {
+    express: versions.express,
+    dotenv: versions.dotenv,
+  };
   const devDependencies: Record<string, string> = {};
   if (o.lang === "ts") {
     devDependencies.typescript = versions.typescript;
@@ -587,7 +590,6 @@ function packageDeps(o: ScaffoldOptions) {
     devDependencies["mongodb-memory-server"] =
       versions["mongodb-memory-server"];
   }
-  if (o.orm !== "none") dependencies.dotenv = versions.dotenv;
   return { dependencies, devDependencies };
 }
 function appTests(o: ScaffoldOptions): string {
@@ -702,8 +704,8 @@ function filesFor(name: string, o: ScaffoldOptions): Map<string, string> {
       ? ""
       : `import 'dotenv/config';\nimport {initializeDatabase} from '${initPath}';\n`;
   const server = cjs
-    ? `const {app}=require('./app.js');\n${o.orm === "none" ? `const port=Number(process.env.PORT||3000);app.listen(port,()=>console.log('Listening on http://localhost:'+port));\n` : `const {initializeDatabase}=require('${initPath}');\nasync function startServer(){try{await initializeDatabase();const port=Number(process.env.PORT||3000);app.listen(port,()=>console.log('Listening on http://localhost:'+port));}catch(error){console.error(error);process.exitCode=1;}}\nvoid startServer();\n`}`
-    : `${init}import {app} from './app.js';\n${o.orm === "none" ? `const port=Number(process.env.PORT||3000);app.listen(port,()=>console.log('Listening on http://localhost:'+port));\n` : `async function startServer(){try{await initializeDatabase();const port=Number(process.env.PORT||3000);app.listen(port,()=>console.log('Listening on http://localhost:'+port));}catch(error){console.error(error);process.exitCode=1;}}\nvoid startServer();\n`}`;
+    ? `require('dotenv/config');\nconst {app}=require('./app.js');\n${o.orm === "none" ? `const port=Number(process.env.PORT||3000);app.listen(port,()=>console.log('Listening on http://localhost:'+port));\n` : `const {initializeDatabase}=require('${initPath}');\nasync function startServer(){try{await initializeDatabase();const port=Number(process.env.PORT||3000);app.listen(port,()=>console.log('Listening on http://localhost:'+port));}catch(error){console.error(error);process.exitCode=1;}}\nvoid startServer();\n`}`
+    : `import 'dotenv/config';\n${o.orm === "none" ? "" : init.replace("import 'dotenv/config';\n", "")}import {app} from './app.js';\n${o.orm === "none" ? `const port=Number(process.env.PORT||3000);app.listen(port,()=>console.log('Listening on http://localhost:'+port));\n` : `async function startServer(){try{await initializeDatabase();const port=Number(process.env.PORT||3000);app.listen(port,()=>console.log('Listening on http://localhost:'+port));}catch(error){console.error(error);process.exitCode=1;}}\nvoid startServer();\n`}`;
   const scripts: Record<string, string> =
     o.lang === "ts"
       ? {
@@ -825,6 +827,7 @@ function filesFor(name: string, o: ScaffoldOptions): Map<string, string> {
         ...(o.orm === "none" ? {} : { db: o.db }),
         validation: o.validation,
         agents: o.agents.join(","),
+        pm: o.pm,
         sourceRoot: "src",
         entry: `src/index.${ext}`,
       },
