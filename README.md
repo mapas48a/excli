@@ -490,6 +490,8 @@ excli/
 
 ## Contributing
 
+Spanish documentation by topic: [docs/es](docs/es/README.md).
+
 Read [CONTRIBUTING.md](CONTRIBUTING.md). It covers the development setup with Bun, the TDD and spec rules, the module import rules, how to add a template or a layer, commit style and the pull request flow.
 
 ```sh

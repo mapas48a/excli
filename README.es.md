@@ -490,6 +490,8 @@ excli/
 
 ## Contribuir
 
+Documentación en español por temas: [docs/es](docs/es/README.md).
+
 Lee [CONTRIBUTING.md](CONTRIBUTING.md) (en inglés). Cubre el entorno de desarrollo con Bun, las reglas de TDD y specs, las reglas de imports entre módulos, cómo añadir un template o una capa, el estilo de commits y el flujo de pull requests.
 
 ```sh
