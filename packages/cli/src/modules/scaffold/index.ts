@@ -1130,10 +1130,10 @@ export async function scaffold(
   const cdTarget = name === "." ? "" : `cd ${JSON.stringify(name)}\n`,
     generator =
       o.pm === "bun"
-        ? "bunx excli"
+        ? "bunx @mapache47/excli"
         : o.pm === "pnpm"
-          ? "pnpm dlx excli"
-          : "npx excli";
+          ? "pnpm dlx @mapache47/excli"
+          : "npx @mapache47/excli";
   return {
     root,
     files: logs,

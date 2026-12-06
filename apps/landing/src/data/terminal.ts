@@ -9,7 +9,7 @@ export interface TerminalLine {
 export const terminalTitle = '~/workspace';
 
 export const terminalLines: TerminalLine[] = [
-  { kind: 'cmd', text: 'bunx excli new api --lang ts --arch layered' },
+  { kind: 'cmd', text: 'bunx @mapache47/excli new api --lang ts --arch layered' },
   { kind: 'dim', text: 'Choose your stack' },
   { kind: 'pick', text: 'Language', value: 'TypeScript' },
   { kind: 'pick', text: 'Architecture', value: 'Layered' },

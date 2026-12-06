@@ -103,10 +103,10 @@ test("R6-4: generated guidance runs test scripts and creates a new resource name
     ).get("AGENTS.md")!;
     const runner =
       pm === "npm"
-        ? "npx excli"
+        ? "npx @mapache47/excli"
         : pm === "pnpm"
-          ? "pnpm dlx excli"
-          : "bunx excli";
+          ? "pnpm dlx @mapache47/excli"
+          : "bunx @mapache47/excli";
     expect(body).toContain(`${pm} run test`);
     expect(body).toContain(`${runner} g resource posts`);
     expect(body).not.toContain("g resource users");

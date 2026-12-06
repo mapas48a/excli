@@ -16,7 +16,7 @@ Ese trabajo es repetitivo y fácil de hacer mal. Otros ecosistemas ya lo resolvi
 
 ## Estado
 
-Versión `0.1.0`. El paquete **todavía no está publicado en npm**. Por ahora, instala desde el código fuente (ver [Instalación](#instalación)). Tras la primera publicación, el uso previsto es `npx excli new my-api` (o `pnpm dlx` / `bunx`).
+Versión `0.1.0`. El paquete **todavía no está publicado en npm**. Por ahora, instala desde el código fuente (ver [Instalación](#instalación)). Tras la primera publicación, el uso previsto es `npx @mapache47/excli new my-api` (o `pnpm dlx` / `bunx`).
 
 ## Requisitos
 
@@ -30,9 +30,9 @@ El paquete todavía no está publicado en npm. Mientras tanto, usa uno de los do
 ### Con `npx` (cuando se publique)
 
 ```sh
-npx excli new my-api
-pnpm dlx excli new my-api
-bunx excli new my-api
+npx @mapache47/excli new my-api
+pnpm dlx @mapache47/excli new my-api
+bunx @mapache47/excli new my-api
 ```
 
 También funcionará la instalación global después de publicar. El binario es `excli`, con el alias `exc`.
@@ -59,7 +59,7 @@ curl localhost:3000/health  # {"status":"ok"}
 excli g resource posts      # repositorio, modelo, servicio, schema, controlador, rutas, test
 ```
 
-Al terminar, excli muestra los siguientes pasos, con una pista para tu gestor de paquetes: `npx excli g resource products` (`pnpm dlx excli ...` con pnpm, `bunx excli ...` con bun).
+Al terminar, excli muestra los siguientes pasos, con una pista para tu gestor de paquetes: `npx @mapache47/excli g resource products` (`pnpm dlx @mapache47/excli ...` con pnpm, `bunx @mapache47/excli ...` con bun).
 
 Modo no interactivo con flags:
 
@@ -427,7 +427,7 @@ Use lowercase kebab-case for names and paths. Resources use plural collection na
 
 ## Generation
 
-Use npx excli g resource users for a complete route, controller, schema, test, and repository wiring. Available types: controller, service, route, model, middleware, schema, repository, viewmodel, view, spec, interface, class, resource, test. Use npx excli g interface user-dto and npx excli g class mailer for standalone types; they are exported from the package entry. Use npx excli g spec users for the specification.
+Use npx @mapache47/excli g resource users for a complete route, controller, schema, test, and repository wiring. Available types: controller, service, route, model, middleware, schema, repository, viewmodel, view, spec, interface, class, resource, test. Use npx @mapache47/excli g interface user-dto and npx @mapache47/excli g class mailer for standalone types; they are exported from the package entry. Use npx @mapache47/excli g spec users for the specification.
 
 ## Verify changes
 

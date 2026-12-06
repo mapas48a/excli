@@ -39,10 +39,10 @@ export function agentFiles(
   const stack = `Express ${lang}, ${arch}, ${orm}, ${validation}`;
   const runner =
     pm === "bun"
-      ? "bunx excli"
+      ? "bunx @mapache47/excli"
       : pm === "pnpm"
-        ? "pnpm dlx excli"
-        : "npx excli";
+        ? "pnpm dlx @mapache47/excli"
+        : "npx @mapache47/excli";
   const tree =
     folderMap ||
     (arch === "mvc"
