@@ -5,3 +5,4 @@ dist
 .env
 .DS_Store
 .codegraph
+packages/cli/package-lock.json
