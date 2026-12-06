@@ -1,5 +1,5 @@
 export type CliArgs={_:string[];[key:string]:string|boolean|string[]};
-const booleanFlags=new Set(['help','h','version','v','yes','force','dry-run','install','no-install','git','no-git','json','cjs','no-export','no-barrel','flat','no-wiring']);
+const booleanFlags=new Set(['help','h','version','v','yes','force','dry-run','install','no-install','git','no-git','json','cjs','no-export','no-barrel','flat','no-wiring','force-detect']);
 export function parseArgs(argv:string[]):CliArgs{
  const out:CliArgs={_:[]};for(let i=0;i<argv.length;i++){
   const token=argv[i]!;if(!token.startsWith('-')){out._.push(token);continue;}

@@ -9,19 +9,21 @@
   },
   "files": [
     "dist",
-    "templates"
+    "templates",
+    "layers"
   ],
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "build": "bun build src/index.ts --target=node --outfile=dist/index.js",
-    "test": "bun test",
+    "build": "bun run scripts/generate-template-manifest.ts && bun build src/index.ts --target=node --outfile=dist/index.js",
+    "test": "bun run check:templates && bun test",
     "check:specs": "bun run scripts/check-specs.ts",
     "check:arch": "bun run scripts/check-arch.ts",
     "typecheck": "tsc --noEmit",
     "e2e": "bun run scripts/e2e.ts",
-    "pack:smoke": "bun run scripts/pack-smoke.ts"
+    "pack:smoke": "bun run scripts/pack-smoke.ts",
+    "check:templates": "bun run scripts/generate-template-manifest.ts --check"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

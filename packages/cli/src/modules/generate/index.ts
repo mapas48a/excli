@@ -18,20 +18,20 @@ export function componentBody(type:string,name:string,d:Detection):string{
 export function componentFileName(type:string,name:string,lang:'ts'|'js'):string{return `${kebab(name.split('/').at(-1)||name)}.${type}.${lang}`;}
 
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, relative } from 'node:path';
+import { dirname, relative, resolve } from 'node:path';
 import { atomicWrite } from '../../shared/fs.js';
 import { pascal } from '../../shared/naming.js';
 import { addExport, exportSpecifier, routeWiring, resolveEntry } from '../wiring/index.js';
-export type GenerateOptions={force:boolean;dryRun:boolean;flat:boolean;noBarrel:boolean;noExport:boolean;path?:string};
+export type GenerateOptions={force:boolean;dryRun:boolean;flat:boolean;noBarrel:boolean;noExport:boolean;forceDetect?:boolean;path?:string};
 export type GenerateResult={files:string[];hints:string[]};
 const validTypes=['controller','service','route','model','middleware','schema','repository','viewmodel','view','spec','interface','class','resource','test'];
 export function generateComponent(type:string,name:string,d:Detection,options:GenerateOptions):GenerateResult{
- if(!validTypes.includes(type))throw new Error(`Unsupported component type: ${type}`);if(!d.isExpress)throw new Error('No Express project detected (express is not a dependency).');if(type==='interface'&&d.lang!=='ts')throw new Error('Interfaces require a TypeScript project.');
+ if(!validTypes.includes(type))throw new Error(`Unsupported component type: ${type}`);if(!d.isExpress&&!options.forceDetect)throw new Error('No Express project detected (express is not a dependency). Use --force-detect to override detection.');if(type==='interface'&&d.lang!=='ts')throw new Error('Interfaces require a TypeScript project.');
  const lang=d.lang,ext=lang==='ts'?'ts':'js',parts=name.split('/').filter(Boolean).map(kebab);if(!parts.length||parts.some(x=>!x))throw new Error('Component name must contain letters or numbers.');
  const stem=parts.at(-1)!,normalized=parts.join('/'),types=type==='resource'?['controller','service','route','model','schema','test']:[type];
  const plan=new Map<string,string>(),safeUpdates=new Set<string>(),hints:string[]=[];
  for(const currentType of types){
-  const file=componentPath(d.arch,currentType,normalized,d.sourceRoot,lang);const actual=options.flat?join(d.sourceRoot,folders[currentType]||'components',`${stem}.${currentType}.${ext}`):file;
+  const file=componentPath(d.arch,currentType,normalized,d.sourceRoot,lang);const relativeFile=options.path&&['interface','class'].includes(currentType)?(options.path.endsWith(`.${ext}`)?options.path:join(options.path,`${stem}.${currentType}.${ext}`)):options.flat?join(d.sourceRoot,folders[currentType]||'components',`${stem}.${currentType}.${ext}`):file;const actual=resolve(d.root,relativeFile);
   const body=componentBody(currentType,normalized,d);plan.set(actual,body);
   if(!options.noBarrel&&!['interface','class','test'].includes(currentType)){
    const barrel=join(dirname(actual),`index.${ext}`),current=existsSync(barrel)?readFileSync(barrel,'utf8'):'// excli:exports\n';
@@ -39,17 +39,17 @@ export function generateComponent(type:string,name:string,d:Detection,options:Ge
   }
   if(currentType==='route'){
    const app=join(d.root,d.sourceRoot,`app.${ext}`);if(existsSync(app)){
-    const importPath=exportSpecifier(app,join(d.root,actual),lang,d.module,true),router=`${pascal(normalized)}Router`,mount=`/${normalized}`;
+    const importPath=exportSpecifier(app,actual,lang,d.module,true),router=`${pascal(normalized)}Router`,mount=`/${normalized}`;
     const updated=routeWiring(readFileSync(app,'utf8'),d.module==='cjs'?`const { ${router} } = require('${importPath}');`:`import { ${router} } from '${importPath}';`,`app.use('${mount}', ${router});`);
     if(updated){plan.set(app,updated);safeUpdates.add(app);}else hints.push(`Could not auto-mount route: ${app} has no // excli:routes marker.`);
    }
   }
  }
- const primary=type==='resource'?undefined:componentPath(d.arch,type,normalized,d.sourceRoot,lang);
+ const defaultPrimary=componentPath(d.arch,type,normalized,d.sourceRoot,lang),primary=type==='resource'?undefined:options.path&&['interface','class'].includes(type)?resolve(d.root,options.path.endsWith(`.${ext}`)?options.path:join(options.path,`${stem}.${type}.${ext}`)):resolve(d.root,defaultPrimary);
  if((type==='interface'||type==='class')&&!options.noExport&&primary){
   const pkgPath=join(d.root,'package.json'),pkg=existsSync(pkgPath)?JSON.parse(readFileSync(pkgPath,'utf8')) as Record<string,unknown>:{};
-  const entry=options.path||resolveEntry(pkg,d.sourceRoot,lang,d.entry),entryPath=join(d.root,entry),current=existsSync(entryPath)?readFileSync(entryPath,'utf8'):'// excli:exports\n';
-  plan.set(entryPath,addExport(current,exportSpecifier(entryPath,join(d.root,primary),lang,d.module,true),d.module));safeUpdates.add(entryPath);
+  const entry=resolveEntry(pkg,d.sourceRoot,lang,d.entry),entryPath=join(d.root,entry),current=existsSync(entryPath)?readFileSync(entryPath,'utf8'):'// excli:exports\n';
+  plan.set(entryPath,addExport(current,exportSpecifier(entryPath,primary,lang,d.module,true),d.module));safeUpdates.add(entryPath);
  }
  for(const [path,content]of plan){if(existsSync(path)&&!safeUpdates.has(path)&&!options.force)throw new Error(`Refusing to overwrite ${path}; use --force`);}
  const results:string[]=[];for(const [path,content]of plan){results.push(`${options.dryRun?'Would write':existsSync(path)?'Updated':'Created'} ${path}`);if(!options.dryRun)atomicWrite(path,content);}

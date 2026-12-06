@@ -36,14 +36,14 @@ try{
   runCli(pm,runner,newArgs,runner);runPm(pm,pm==='npm'?['install','--no-audit','--no-fund']:['install'],project);
   runPm(pm,['run','typecheck'],project);runPm(pm,['test'],project);runPm(pm,['run','build'],project);
   const env={...process.env,PORT:String(port)};const start=pm==='pnpm'?['--yes','pnpm@latest','run','start']:['run','start'];server=spawn(pm==='pnpm'?'npx':pm,start,{cwd:project,stdio:'ignore',env,detached:process.platform!=='win32'});let health='';for(let i=0;i<30;i++){try{health=await(await fetch(`http://127.0.0.1:${port}/health`)).text();if(health)break;}catch{}await new Promise(r=>setTimeout(r,400));}
-  if(!health.includes('"ok"'))throw new Error('GET /health did not return status ok');const users=await(await fetch(`http://127.0.0.1:${port}/users`)).text();if(!users.includes('Ada'))throw new Error('GET /users did not return example user');
+  if(!health.includes('"ok"'))throw new Error('GET /health did not return status ok');const users=await(await fetch(`http://127.0.0.1:${port}/users`)).text();if(!users.includes('Ada'))throw new Error('GET /users did not return example user');const missing=await fetch(`http://127.0.0.1:${port}/missing`);if(missing.status!==404)throw new Error('unknown route did not return 404');if(combo.validation!=='none'){const invalid=await fetch(`http://127.0.0.1:${port}/users`,{method:'POST',headers:{'content-type':'application/json'},body:'{}'});if(invalid.status!==400)throw new Error('invalid user input did not return 400');}
   stopServer(server);server=undefined;
   const gen=(...args:string[])=>runCli(pm,runner,args,project);
   gen('g','controller','users/profile');gen('g','service','users/profile');gen('g','route','users/profile');gen('g','route','users/profile','--force');gen('g','resource','items');
   if(combo.lang==='ts'){gen('g','interface','user-dto');gen('g','class','mailer');}else gen('g','class','mailer');
   const appFile=join(project,'src/app.'+(combo.lang==='ts'?'ts':'js'));const app=readFileSync(appFile,'utf8');if((app.split("app.use('/users/profile'").length-1)!==1)throw new Error('route wiring was not idempotent');
   runPm(pm,['run','typecheck'],project);rows.push([id,'PASS','']);
- }catch(error){if(server)stopServer(server);rows.push([id,'FAIL',error instanceof Error?error.message:String(error)]);process.exitCode=1;}
+ }catch(error){if(server)stopServer(server);rows.push([id,'FAIL',error instanceof Error?error.message:String(error)]);process.exitCode=1;}finally{rmSync(runner,{recursive:true,force:true});}
  }
-}finally{if(!process.exitCode)rmSync(temp,{recursive:true,force:true});}
+}finally{rmSync(temp,{recursive:true,force:true});}
 console.log(`Package manager | Combo | Result\n--- | --- | ---\n${rows.map(([a,b,c])=>`${a} | ${b} | ${c.replaceAll('\n',' ')}`).join('\n')}`);
