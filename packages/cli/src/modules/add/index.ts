@@ -1,5 +1,6 @@
 import { agentFiles } from '../agents/index.js';
 import { versions } from '../catalog/index.js';
+import { buildOrmLayerFiles, type ScaffoldOptions } from '../scaffold/index.js';
 export type AddKind='orm'|'validation'|'agents';
 export type AddPlan={config:Record<string,unknown>;manifest:{dependencies:Record<string,string>;devDependencies:Record<string,string>;[key:string]:unknown};files:Map<string,string>};
 const values:Record<AddKind,string[]>={orm:['none','prisma','drizzle','typeorm','mongoose'],validation:['none','zod','valibot','joi','class-validator'],agents:['agents-md','claude','cursor','copilot','none']};
@@ -13,18 +14,19 @@ function validationFile(lib:string,lang:string,cjs:boolean):string{
 }
 export function planAdd(input:{config:Record<string,unknown>;manifest:Record<string,unknown>;kind:AddKind;value:string;module?:'esm'|'cjs';force?:boolean}):AddPlan{
  const {kind,value}=input;const selected=kind==='agents'?value.split(','): [value];if(kind==='agents'?(!selected.length||selected.some(x=>!values.agents.includes(x))||(selected.includes('none')&&selected.length>1)):!values[kind].includes(value))throw new Error(`Unknown ${kind}: ${value}`);
- if(kind==='orm'&&String(input.config.orm||'none')!=='none'&&String(input.config.orm)!==value&&!input.force)throw new Error(`Project already uses ${String(input.config.orm)}; use --force to replace it.`);
- const config=configAfterAdd(input.config,kind,value);const lang=String(config.lang||'ts'),previousDb=String(config.db||''),defaults:Record<string,string>={prisma:'sqlite',drizzle:'sqlite',typeorm:'postgres',mongoose:'mongodb'};const db=kind==='orm'&&value!=='none'?(previousDb||defaults[value]||''):previousDb;
+ if(kind==='orm'&&!input.force)throw new Error(`Adding an ORM rewrites the example repository and server wiring; rerun with --force to apply the full ${value} layer.`);
+ const config=configAfterAdd(input.config,kind,value);const lang=String(config.lang||'ts'),previousDb=String(config.db||''),defaults:Record<string,string>={prisma:'sqlite',drizzle:'sqlite',typeorm:'sqlite',mongoose:'mongodb'};const db=kind==='orm'&&value!=='none'?(previousDb||defaults[value]||''):previousDb;
  if(kind==='orm'&&value==='typeorm'&&lang==='js')throw new Error('typeorm requires TypeScript');if(kind==='validation'&&value==='class-validator'&&lang==='js')throw new Error('class-validator requires TypeScript');
  if(kind==='orm'&&value!=='none'){const allowed:Record<string,string[]>={prisma:['postgres','mysql','sqlite','mongodb'],drizzle:['postgres','mysql','sqlite'],typeorm:['postgres','mysql','sqlite'],mongoose:['mongodb']};if(!allowed[value]?.includes(db))throw new Error(`${value} does not support database ${db}`);}
  const finalConfig=kind==='orm'&&value!=='none'?{...config,db}:config;const manifest={...input.manifest,dependencies:{...((input.manifest.dependencies||{}) as Record<string,string>)},devDependencies:{...((input.manifest.devDependencies||{}) as Record<string,string>)}} as AddPlan['manifest'];const deps=manifest.dependencies,dev=manifest.devDependencies,files=new Map<string,string>(),arch=String(config.arch||'mvc'),orm=String(finalConfig.orm||'none'),validation=String(finalConfig.validation||'none');
  if(kind==='validation'&&value!=='none'){deps[value]=packageVersion(value);files.set(`src/schemas/user.schema.${lang==='ts'?'ts':'js'}`,validationFile(value,lang,input.module==='cjs'));}
- if(kind==='orm'){
-  const map:Record<string,string>={prisma:'@prisma/client',drizzle:'drizzle-orm',typeorm:'typeorm',mongoose:'mongoose'};if(value!=='none')deps[map[value]!]=packageVersion(map[value]!);
-  if(value==='prisma'){dev.prisma=versions.prisma;files.set('prisma/schema.prisma','generator client { provider = "prisma-client-js" }\ndatasource db { provider = "sqlite" url = env("DATABASE_URL") }\nmodel User { id String @id @default(cuid()) name String }\n');}
-  if(value==='drizzle'){const core=db==='postgres'?'pg-core':db==='mysql'?'mysql-core':'sqlite-core',table=db==='postgres'?'pgTable':db==='mysql'?'mysqlTable':'sqliteTable';if(db==='postgres')deps.pg=packageVersion('pg');if(db==='mysql')deps.mysql2=packageVersion('mysql2');if(db==='sqlite')deps['better-sqlite3']=packageVersion('better-sqlite3');files.set('src/db/schema.ts',`import {${table},text} from 'drizzle-orm/${core}';export const users=${table}('users',{id:text('id').primaryKey(),name:text('name').notNull()});\n`);}
-  if(value==='typeorm'){if(db==='postgres')deps.pg=packageVersion('pg');if(db==='mysql')deps.mysql2=packageVersion('mysql2');if(db==='sqlite')deps['better-sqlite3']=packageVersion('better-sqlite3');files.set('src/infrastructure/db/user.entity.ts',"import {Entity,PrimaryGeneratedColumn,Column} from 'typeorm';@Entity() export class UserEntity{@PrimaryGeneratedColumn() id!:number;@Column() name!:string;}\n");files.set('src/infrastructure/db/data-source.ts',`import 'reflect-metadata';import {DataSource} from 'typeorm';import {UserEntity} from './user.entity.js';export const dataSource=new DataSource({type:'${db}',url:process.env.DATABASE_URL,entities:[UserEntity],synchronize:true});\n`);}
-  if(value==='mongoose')files.set(`src/models/user.model.${lang==='ts'?'ts':'js'}`,lang==='ts'?"import {Schema,model} from 'mongoose';export const UserModel=model('User',new Schema({name:String}));\n":"const {Schema,model}=require('mongoose');module.exports={UserModel:model('User',new Schema({name:String}))};\n");
+ if(kind==='orm'&&value!=='none'){
+  const options:ScaffoldOptions={lang:lang as ScaffoldOptions['lang'],arch:String(config.arch||'mvc') as ScaffoldOptions['arch'],orm:value as ScaffoldOptions['orm'],db,validation:String(config.validation||'none') as ScaffoldOptions['validation'],pm:'npm',agents:['none'],cjs:input.module==='cjs',force:true,dryRun:false,install:false,git:false};
+  const generated=buildOrmLayerFiles(options),newPackage=JSON.parse(generated.get('package.json')||'{}') as Record<string,Record<string,string>>;
+  Object.assign(deps,newPackage.dependencies||{});Object.assign(dev,newPackage.devDependencies||{});
+  const scripts={...((manifest.scripts||{}) as Record<string,string>),...(newPackage.scripts||{})};manifest.scripts=scripts;
+  generated.delete('package.json');for(const [path,content]of generated)files.set(path,content);
+  files.set('excli.json',JSON.stringify({...config,db},null,2)+'\n');
  }
  if(kind==='validation'&&value==='class-validator'){deps['class-transformer']=packageVersion('class-transformer');deps['reflect-metadata']=packageVersion('reflect-metadata');}if(kind==='agents')for(const [path,content]of agentFiles(selected,arch,lang,orm,validation,'npm'))files.set(path,content);
  return {config:finalConfig,manifest,files};

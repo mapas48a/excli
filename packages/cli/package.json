@@ -26,7 +26,8 @@
     "check:templates": "bun run scripts/generate-template-manifest.ts --check"
   },
   "devDependencies": {
-    "typescript": "^7.0.2",
-    "@types/node": "^22.20.7"
+    "@types/node": "^22.20.7",
+    "prettier": "^3.10.2",
+    "typescript": "^7.0.2"
   }
 }

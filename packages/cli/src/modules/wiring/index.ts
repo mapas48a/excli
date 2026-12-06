@@ -1,9 +1,9 @@
 import { dirname, join, normalize, relative } from 'node:path';
 export function editMarker(content:string,marker:string,addition:string):string|undefined{
- const lines=content.split(/\r?\n/),at=lines.indexOf(marker);if(at<0)return;
+ const ending=content.includes('\r\n')?'\r\n':'\n',lines=content.split(/\r?\n/),at=lines.indexOf(marker);if(at<0)return;
  const existing=lines.slice(at+1);if(existing.includes(addition))return content;
  const collected=[...new Set([...existing.filter(x=>x.trim()!==''),addition])].sort();
- return [...lines.slice(0,at+1),...collected].join('\n');
+ return [...lines.slice(0,at+1),...collected].join(ending);
 }
 export function resolveEntry(pkg:Record<string,unknown>,sourceRoot:string,lang:'ts'|'js',configured?:string,tsconfig:Record<string,unknown>={}):string{
  const exports=pkg.exports&&typeof pkg.exports==='object'?pkg.exports as Record<string,unknown>:{};const dot=exports['.'];const nested=dot&&typeof dot==='object'?dot as Record<string,unknown>:{};
@@ -18,13 +18,13 @@ export function exportSpecifier(entry:string,file:string,lang:'ts'|'js',module:'
 }
 export function addExport(content:string,spec:string,module:'esm'|'cjs'):string{
  const line=module==='cjs'?`Object.assign(module.exports, require('${spec}'));`:`export * from '${spec}';`;const marker='// excli:exports';
- if(!content.includes(marker))content=content.trimEnd()+`\n${marker}\n`;
+ const ending=content.includes('\r\n')?'\r\n':'\n';if(!content.includes(marker))content=content.trimEnd()+ending+marker+ending;
  const start=content.indexOf(marker)+marker.length;const before=content.slice(0,start),tail=content.slice(start).split(/\r?\n/).filter(s=>s.trim());if(tail.includes(line))return content;
- const sorted=[...new Set([...tail,line])].sort();return `${before}\n${sorted.join('\n')}\n`;
+ const sorted=[...new Set([...tail,line])].sort();return `${before}${ending}${sorted.join(ending)}${ending}`;
 }
 export function routeWiring(content:string,importLine:string,mountLine:string):string|undefined{
  const marker='// excli:routes';if(!content.includes(marker))return;
- let out=content;if(!out.includes(importLine))out=out.replace(marker,`${importLine}\n${marker}`);
- if(!out.includes(mountLine))out=out.replace(marker,`${mountLine}\n${marker}`);return out;
+ const ending=content.includes('\r\n')?'\r\n':'\n';let out=content;if(!out.includes(importLine))out=out.replace(marker,`${importLine}${ending}${marker}`);
+ if(!out.includes(mountLine))out=out.replace(marker,`${mountLine}${ending}${marker}`);return out;
 }
 export function entryPath(root:string,entry:string):string{return join(root,entry);}

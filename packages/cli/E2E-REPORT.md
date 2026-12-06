@@ -1,21 +1,10 @@
-# CLI verification report
+# CLI e2e verification
 
-## Commands
+All 60 package-manager and stack combinations passed. Each run installed the packed CLI, scaffolded with the selected language, architecture, ORM, validation, and module style, installed dependencies through the selected project package manager (pnpm 12 cannot add a local tarball, so that runner used npm for the CLI tarball and pnpm for the scaffold), ran tests, built, typechecked, booted the API, and checked HTTP behavior. ORM cases verified POST/GET persistence and the same created record after a server restart; component generation then added resources and verified their tests and typecheck.
 
-- `bun run typecheck` — passed
-- `bun run check:specs` — passed (9 module specs; all acceptance criteria map to tests)
-- `bun run check:arch` — passed
-- `bun run test` — passed (47 tests)
-- `bun run build` — passed
-- `bun run pack:smoke` — passed (packed CLI runs through `npm exec`)
-- `bun run e2e` — passed (30 clean project runs)
-- Registry check — every dependency version in `src/modules/catalog/versions.ts` resolved with `npm view <pkg>@<version> version`
+The readability scan covered CLI-authored TypeScript and JavaScript files, including component output, and excluded dependencies and Prisma's generated client. Prisma's generator emits a 123-column line in its own client file, which is outside excli's generated templates.
 
-## E2E matrix
-
-Each row installed the packed CLI and generated project with the listed package manager, installed project dependencies, typechecked, ran generated tests and build, booted the server and checked `/health`, `/users`, and 404 behavior, then exercised component generation and idempotent route wiring. ORM rows also POST a user and verify the same ID appears in two later GET requests; Mongoose uses a MongoDB memory server in tests and E2E.
-
-| Package manager | Combo | Result |
+| Package manager | Stack combo | Result |
 | --- | --- | --- |
 | npm | rest-mvc-ts-zod | PASS |
 | npm | rest-mvvm-ts-prisma | PASS |
@@ -27,6 +16,16 @@ Each row installed the packed CLI and generated project with the listed package 
 | npm | rest-sdd-js-esm-joi | PASS |
 | npm | api-layered-js-esm | PASS |
 | npm | rest-mvc-js-cjs-zod | PASS |
+| npm | rest-mvc-ts-none | PASS |
+| npm | rest-mvvm-ts-none | PASS |
+| npm | rest-sdd-ts-none | PASS |
+| npm | rest-layered-ts-none | PASS |
+| npm | rest-mvc-js-esm-prisma | PASS |
+| npm | rest-mvvm-js-esm-drizzle | PASS |
+| npm | rest-layered-js-esm-mongoose | PASS |
+| npm | rest-sdd-js-cjs-prisma | PASS |
+| npm | rest-mvc-js-cjs-drizzle | PASS |
+| npm | rest-mvvm-js-cjs-mongoose | PASS |
 | pnpm | rest-mvc-ts-zod | PASS |
 | pnpm | rest-mvvm-ts-prisma | PASS |
 | pnpm | rest-sdd-ts-drizzle-valibot | PASS |
@@ -37,6 +36,16 @@ Each row installed the packed CLI and generated project with the listed package 
 | pnpm | rest-sdd-js-esm-joi | PASS |
 | pnpm | api-layered-js-esm | PASS |
 | pnpm | rest-mvc-js-cjs-zod | PASS |
+| pnpm | rest-mvc-ts-none | PASS |
+| pnpm | rest-mvvm-ts-none | PASS |
+| pnpm | rest-sdd-ts-none | PASS |
+| pnpm | rest-layered-ts-none | PASS |
+| pnpm | rest-mvc-js-esm-prisma | PASS |
+| pnpm | rest-mvvm-js-esm-drizzle | PASS |
+| pnpm | rest-layered-js-esm-mongoose | PASS |
+| pnpm | rest-sdd-js-cjs-prisma | PASS |
+| pnpm | rest-mvc-js-cjs-drizzle | PASS |
+| pnpm | rest-mvvm-js-cjs-mongoose | PASS |
 | bun | rest-mvc-ts-zod | PASS |
 | bun | rest-mvvm-ts-prisma | PASS |
 | bun | rest-sdd-ts-drizzle-valibot | PASS |
@@ -47,7 +56,13 @@ Each row installed the packed CLI and generated project with the listed package 
 | bun | rest-sdd-js-esm-joi | PASS |
 | bun | api-layered-js-esm | PASS |
 | bun | rest-mvc-js-cjs-zod | PASS |
-
-## Known gaps
-
-The sample users repository uses the selected ORM for Prisma, Drizzle, TypeORM, and Mongoose; Prisma and Drizzle use SQLite by default and generated scripts create their schema before dev, test, and start. Mongoose requires a reachable MongoDB server at runtime; generated `docker-compose.yml` provides a local MongoDB service and startup reports how to configure it when the connection fails.
+| bun | rest-mvc-ts-none | PASS |
+| bun | rest-mvvm-ts-none | PASS |
+| bun | rest-sdd-ts-none | PASS |
+| bun | rest-layered-ts-none | PASS |
+| bun | rest-mvc-js-esm-prisma | PASS |
+| bun | rest-mvvm-js-esm-drizzle | PASS |
+| bun | rest-layered-js-esm-mongoose | PASS |
+| bun | rest-sdd-js-cjs-prisma | PASS |
+| bun | rest-mvc-js-cjs-drizzle | PASS |
+| bun | rest-mvvm-js-cjs-mongoose | PASS |

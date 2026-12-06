@@ -1,8 +1,13 @@
 import { expect, test } from 'bun:test';
-import { validateCombo } from './index.js';
-test('AC-scaffold-01: rejects incompatible language and ORM combinations', () => { expect(validateCombo('js','mvc','typeorm','postgres','zod')).toBeTruthy(); });
+import { packageNameFor, validateCombo } from './index.js';
+test('AC-scaffold-01: rejects incompatible language and ORM combinations', () => { expect(validateCombo('js','mvc','typeorm','postgres','zod')).toBeTruthy();expect(validateCombo('ts','mvc','prisma','sqlite','zod',true)).toContain('CommonJS'); });
 test('AC-scaffold-02: supports every architecture and language', () => { for(const a of ['mvc','mvvm','sdd','layered'])for(const l of ['ts','js'])expect(validateCombo(l,a,'none','', 'none')).toBeUndefined(); });
 test('AC-scaffold-03: selects compatible database defaults', () => { expect(validateCombo('ts','mvc','mongoose','mongodb','none')).toBeUndefined(); });
+test('AC-scaffold-05: normalizes npm names and preserves valid scopes', () => {
+ expect(packageNameFor('ünï', '/tmp/üni')).toBe('uni');
+ expect(packageNameFor('.hidden', '/tmp/.hidden')).toBe('hidden');
+ expect(packageNameFor('@scope/pkg', '/tmp/pkg')).toBe('@scope/pkg');
+});
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,3 +17,6 @@ test('AC-scaffold-04: TypeORM includes its runtime metadata dependency and confi
 import { existsSync } from 'node:fs';
 test('AC-scaffold-06: removes staged files when dependency installation fails',async()=>{const root=mkdtempSync(join(tmpdir(),'excli-install-fail-'));const project=join(root,'project');const options={lang:'ts' as const,arch:'mvc' as const,orm:'none' as const,db:'',validation:'none' as const,pm:'no-such-excli-pm' as 'npm',agents:['none'],cjs:false,force:false,dryRun:false,install:true,git:false};try{await expect(scaffold(project,options,()=>({status:1}))).rejects.toThrow('install failed');expect(existsSync(project)).toBe(false);}finally{rmSync(root,{recursive:true,force:true});}});
 test('scaffold rejects project paths that escape the current directory',async()=>{const options={lang:'ts' as const,arch:'mvc' as const,orm:'none' as const,db:'',validation:'none' as const,pm:'npm' as const,agents:['none'],cjs:false,force:false,dryRun:false,install:false,git:false};await expect(scaffold('../outside',options)).rejects.toThrow('cannot escape');});
+test('AC-round2-js-prisma: JavaScript Prisma scaffolds JavaScript client and repository files',async()=>{const root=mkdtempSync(join(tmpdir(),'excli-js-prisma-'));try{await scaffold(join(root,'project'),{lang:'js',arch:'mvc',orm:'prisma',db:'sqlite',validation:'zod',pm:'npm',agents:['none'],cjs:false,force:false,dryRun:false,install:false,git:false});expect(existsSync(join(root,'project/src/db/client.js'))).toBe(true);expect(existsSync(join(root,'project/src/db/client.ts'))).toBe(false);expect(existsSync(join(root,'project/src/db/users.repository.js'))).toBe(true);}finally{rmSync(root,{recursive:true,force:true});}});
+test('AC-round2-validation-none: TypeScript and _example template type the parsed user input',async()=>{const root=mkdtempSync(join(tmpdir(),'excli-validation-none-'));try{await scaffold(join(root,'project'),{lang:'ts',arch:'mvc',orm:'none',db:'',validation:'none',pm:'npm',agents:['none'],cjs:false,force:false,dryRun:false,install:false,git:false,template:'_example'});const schema=readFileSync(join(root,'project/src/routes/users/user.schema.ts'),'utf8');expect(schema).toContain('parseUser(input: unknown): { name: string }');expect(readFileSync(join(root,'project/WELCOME.md'),'utf8')).toContain('Add optional overlay files');}finally{rmSync(root,{recursive:true,force:true});}});
+test('AC-round2-generated-width: every generated source line is reviewable',async()=>{const root=mkdtempSync(join(tmpdir(),'excli-generated-width-'));try{await scaffold(join(root,'project'),{lang:'ts',arch:'sdd',orm:'none',db:'',validation:'zod',pm:'npm',agents:['none'],cjs:false,force:false,dryRun:false,install:false,git:false});const files=(await import('node:fs')).readdirSync(join(root,'project/src'),{recursive:true});for(const file of files){const path=join(root,'project/src',String(file));if((await import('node:fs')).statSync(path).isFile()){const lines=readFileSync(path,'utf8').split(/\r?\n/);expect(lines.every(line=>line.length<=120),String(file)).toBe(true);}}}finally{rmSync(root,{recursive:true,force:true});}});
