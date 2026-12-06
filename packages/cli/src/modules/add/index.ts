@@ -12,7 +12,7 @@ function validationFile(lib:string,lang:string,cjs:boolean):string{
  if(lib==='joi')return cjs?`const Joi=require('joi');module.exports={userSchema:Joi.object({name:Joi.string().required()})};\n`:`import Joi from 'joi';export const userSchema=Joi.object({name:Joi.string().required()});\n`;
  return `export const userSchema={};\n`;
 }
-export function planAdd(input:{config:Record<string,unknown>;manifest:Record<string,unknown>;kind:AddKind;value:string;module?:'esm'|'cjs';force?:boolean}):AddPlan{
+export function planAdd(input:{config:Record<string,unknown>;manifest:Record<string,unknown>;kind:AddKind;value:string;module?:'esm'|'cjs';force?:boolean;folderMap?:string}):AddPlan{
  const {kind,value}=input;const selected=kind==='agents'?value.split(','): [value];if(kind==='agents'?(!selected.length||selected.some(x=>!values.agents.includes(x))||(selected.includes('none')&&selected.length>1)):!values[kind].includes(value))throw new Error(`Unknown ${kind}: ${value}`);
  if(kind==='orm'&&!input.force)throw new Error(`Adding an ORM rewrites the example repository and server wiring; rerun with --force to apply the full ${value} layer.`);
  const config=configAfterAdd(input.config,kind,value);const lang=String(config.lang||'ts'),previousDb=String(config.db||''),defaults:Record<string,string>={prisma:'sqlite',drizzle:'sqlite',typeorm:'sqlite',mongoose:'mongodb'};const db=kind==='orm'&&value!=='none'?(previousDb||defaults[value]||''):previousDb;
@@ -28,6 +28,6 @@ export function planAdd(input:{config:Record<string,unknown>;manifest:Record<str
   generated.delete('package.json');for(const [path,content]of generated)files.set(path,content);
   files.set('excli.json',JSON.stringify({...config,db},null,2)+'\n');
  }
- if(kind==='validation'&&value==='class-validator'){deps['class-transformer']=packageVersion('class-transformer');deps['reflect-metadata']=packageVersion('reflect-metadata');}if(kind==='agents')for(const [path,content]of agentFiles(selected,arch,lang,orm,validation,'npm'))files.set(path,content);
+ if(kind==='validation'&&value==='class-validator'){deps['class-transformer']=packageVersion('class-transformer');deps['reflect-metadata']=packageVersion('reflect-metadata');}if(kind==='agents')for(const [path,content]of agentFiles(selected,arch,lang,orm,validation,'npm',input.folderMap))files.set(path,content);
  return {config:finalConfig,manifest,files};
 }

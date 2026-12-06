@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -30,6 +33,7 @@ jobs:
   e2e:
     name: e2e (${{ matrix.pm }}, node ${{ matrix.node }})
     needs: cli
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -52,6 +56,28 @@ jobs:
         working-directory: .
       - run: bun run build
       - run: bun run e2e -- --pm ${{ matrix.pm }} --fast
+
+  full-e2e:
+    name: full CLI matrix
+    needs: cli
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/cli
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: bun install --frozen-lockfile
+        working-directory: .
+      - run: bun run build
+      - run: bun run e2e -- --full
 
   pack-smoke:
     name: tarball runs through npx

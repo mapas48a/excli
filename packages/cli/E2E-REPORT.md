@@ -1,66 +1,158 @@
 # CLI e2e verification
 
-60/60 package-manager and stack combinations passed. Every combination used the packed CLI, installed the scaffold using its selected package manager, ran generated tests before and after component generation, typechecked, built, and exercised HTTP routes. ORM combinations POSTed a user, verified it on subsequent GET requests, restarted the server, then verified the same record remained in the database. Generated TypeScript and JavaScript sources were scanned for lines over 120 columns.
+148/148 rows passed static or dynamic verification. Mode: full. Static phase: 29s; dynamic phase: 713s; total: 758s.
 
-| Package manager | Stack combo | Result | Details |
-| --- | --- | --- | --- |
-| npm | rest-mvc-ts-zod | PASS |
-| npm | rest-mvvm-ts-prisma | PASS |
-| npm | rest-sdd-ts-drizzle-valibot | PASS |
-| npm | api-layered-ts-typeorm-joi | PASS |
-| npm | mongo-mvc-ts-mongoose-class-validator | PASS |
-| npm | rest-mvc-js-esm-none | PASS |
-| npm | rest-mvvm-js-esm-valibot | PASS |
-| npm | rest-sdd-js-esm-joi | PASS |
-| npm | api-layered-js-esm | PASS |
-| npm | rest-mvc-js-cjs-zod | PASS |
-| npm | rest-mvc-ts-none | PASS |
-| npm | rest-mvvm-ts-none | PASS |
-| npm | rest-sdd-ts-none | PASS |
-| npm | rest-layered-ts-none | PASS |
-| npm | rest-mvc-js-esm-prisma | PASS |
-| npm | rest-mvvm-js-esm-drizzle | PASS |
-| npm | rest-layered-js-esm-mongoose | PASS |
-| npm | rest-sdd-js-cjs-prisma | PASS |
-| npm | rest-mvc-js-cjs-drizzle | PASS |
-| npm | rest-mvvm-js-cjs-mongoose | PASS |
-| pnpm | rest-mvc-ts-zod | PASS |
-| pnpm | rest-mvvm-ts-prisma | PASS |
-| pnpm | rest-sdd-ts-drizzle-valibot | PASS |
-| pnpm | api-layered-ts-typeorm-joi | PASS |
-| pnpm | mongo-mvc-ts-mongoose-class-validator | PASS |
-| pnpm | rest-mvc-js-esm-none | PASS |
-| pnpm | rest-mvvm-js-esm-valibot | PASS |
-| pnpm | rest-sdd-js-esm-joi | PASS |
-| pnpm | api-layered-js-esm | PASS |
-| pnpm | rest-mvc-js-cjs-zod | PASS |
-| pnpm | rest-mvc-ts-none | PASS |
-| pnpm | rest-mvvm-ts-none | PASS |
-| pnpm | rest-sdd-ts-none | PASS |
-| pnpm | rest-layered-ts-none | PASS |
-| pnpm | rest-mvc-js-esm-prisma | PASS |
-| pnpm | rest-mvvm-js-esm-drizzle | PASS |
-| pnpm | rest-layered-js-esm-mongoose | PASS |
-| pnpm | rest-sdd-js-cjs-prisma | PASS |
-| pnpm | rest-mvc-js-cjs-drizzle | PASS |
-| pnpm | rest-mvvm-js-cjs-mongoose | PASS |
-| bun | rest-mvc-ts-zod | PASS |
-| bun | rest-mvvm-ts-prisma | PASS |
-| bun | rest-sdd-ts-drizzle-valibot | PASS |
-| bun | api-layered-ts-typeorm-joi | PASS |
-| bun | mongo-mvc-ts-mongoose-class-validator | PASS |
-| bun | rest-mvc-js-esm-none | PASS |
-| bun | rest-mvvm-js-esm-valibot | PASS |
-| bun | rest-sdd-js-esm-joi | PASS |
-| bun | api-layered-js-esm | PASS |
-| bun | rest-mvc-js-cjs-zod | PASS |
-| bun | rest-mvc-ts-none | PASS |
-| bun | rest-mvvm-ts-none | PASS |
-| bun | rest-sdd-ts-none | PASS |
-| bun | rest-layered-ts-none | PASS |
-| bun | rest-mvc-js-esm-prisma | PASS |
-| bun | rest-mvvm-js-esm-drizzle | PASS |
-| bun | rest-layered-js-esm-mongoose | PASS |
-| bun | rest-sdd-js-cjs-prisma | PASS |
-| bun | rest-mvc-js-cjs-drizzle | PASS |
-| bun | rest-mvvm-js-cjs-mongoose | PASS |
+Timing comparison: the previous sequential full run took 2h36m (coordinator measurement); the optimized --fast run completed in 129s on 2026-12-06. This full run records its own elapsed time above.
+
+Dynamic rows installed dependencies from a shared cache, tested the HTTP server, verified POST/GET persistence across restart, generated components, and ran generated tests. Static rows checked bare imports, local source syntax, generated file width, ORM config paths, and TypeScript typechecking for each unique TS source hash.
+
+| Package manager | Stack combo | Result | Seconds | Details |
+| --- | --- | --- | ---: | --- |
+| npm | mvc-ts-none-memory-joi | STATIC | 2s |  |
+| npm | mvc-ts-drizzle-sqlite-class-validator | STATIC | 2s |  |
+| npm | mvc-ts-typeorm-sqlite-joi | STATIC | 3s |  |
+| pnpm | mvc-ts-none-memory-class-validator | STATIC | 4s |  |
+| pnpm | mvc-ts-typeorm-sqlite-class-validator | STATIC | 3s |  |
+| pnpm | mvvm-ts-none-memory-joi | STATIC | 3s |  |
+| bun | mvvm-ts-none-memory-class-validator | STATIC | 2s |  |
+| npm | mvc-ts-mongoose-mongodb-joi | STATIC | 8s |  |
+| pnpm | mvc-ts-mongoose-mongodb-class-validator | STATIC | 8s |  |
+| pnpm | mvvm-ts-drizzle-sqlite-class-validator | STATIC | 4s |  |
+| pnpm | mvvm-ts-typeorm-sqlite-joi | STATIC | 4s |  |
+| bun | mvvm-ts-typeorm-sqlite-class-validator | STATIC | 2s |  |
+| bun | sdd-ts-none-memory-joi | STATIC | 1s |  |
+| npm | sdd-ts-none-memory-class-validator | STATIC | 2s |  |
+| bun | sdd-ts-drizzle-sqlite-class-validator | STATIC | 2s |  |
+| bun | sdd-ts-typeorm-sqlite-joi | STATIC | 2s |  |
+| bun | mvvm-ts-mongoose-mongodb-class-validator | STATIC | 6s |  |
+| pnpm | mvvm-ts-mongoose-mongodb-joi | STATIC | 7s |  |
+| npm | sdd-ts-typeorm-sqlite-class-validator | STATIC | 3s |  |
+| npm | layered-ts-none-memory-joi | STATIC | 2s |  |
+| pnpm | layered-ts-none-memory-class-validator | STATIC | 3s |  |
+| bun | sdd-ts-mongoose-mongodb-joi | STATIC | 6s |  |
+| npm | layered-ts-drizzle-sqlite-class-validator | STATIC | 3s |  |
+| npm | sdd-ts-mongoose-mongodb-class-validator | STATIC | 6s |  |
+| npm | layered-ts-typeorm-sqlite-joi | STATIC | 2s |  |
+| pnpm | layered-ts-typeorm-sqlite-class-validator | STATIC | 4s |  |
+| npm | layered-ts-mongoose-mongodb-joi | STATIC | 4s |  |
+| pnpm | layered-ts-mongoose-mongodb-class-validator | STATIC | 4s |  |
+| bun | mvc-js-cjs-none-memory | PASS | 7s |  |
+| pnpm | mvc-js-esm-none-memory | PASS | 8s |  |
+| npm | mvc-ts-none-memory | PASS | 10s |  |
+| bun | mvc-js-cjs-prisma-sqlite | PASS | 21s |  |
+| npm | mvc-ts-prisma-sqlite | PASS | 37s |  |
+| pnpm | mvc-js-esm-prisma-sqlite | PASS | 32s |  |
+| npm | mvc-ts-prisma-postgres | PASS | 38s |  |
+| pnpm | mvc-js-esm-prisma-postgres | PASS | 29s |  |
+| bun | mvc-js-cjs-prisma-postgres | PASS | 23s |  |
+| npm | mvc-ts-prisma-mysql | PASS | 38s |  |
+| pnpm | mvc-js-esm-prisma-mysql | PASS | 31s |  |
+| bun | mvc-js-cjs-prisma-mysql | PASS | 22s |  |
+| npm | mvc-ts-prisma-mongodb | PASS | 33s |  |
+| bun | mvc-js-cjs-prisma-mongodb | PASS | 19s |  |
+| npm | mvc-ts-drizzle-sqlite | PASS | 20s |  |
+| pnpm | mvc-js-esm-prisma-mongodb | PASS | 28s |  |
+| pnpm | mvc-js-esm-drizzle-sqlite | PASS | 15s |  |
+| bun | mvc-js-cjs-drizzle-sqlite | PASS | 13s |  |
+| npm | mvc-ts-drizzle-postgres | PASS | 18s |  |
+| pnpm | mvc-js-esm-drizzle-postgres | PASS | 15s |  |
+| bun | mvc-js-cjs-drizzle-postgres | PASS | 11s |  |
+| npm | mvc-ts-drizzle-mysql | PASS | 19s |  |
+| bun | mvc-js-cjs-drizzle-mysql | PASS | 13s |  |
+| npm | mvc-ts-typeorm-sqlite | PASS | 13s |  |
+| pnpm | mvc-js-esm-drizzle-mysql | PASS | 17s |  |
+| bun | mvc-ts-typeorm-mysql | PASS | 12s |  |
+| pnpm | mvc-ts-typeorm-postgres | PASS | 15s |  |
+| pnpm | mvc-js-esm-mongoose-mongodb | PASS | 13s |  |
+| npm | mvc-ts-mongoose-mongodb | PASS | 19s |  |
+| bun | mvc-js-cjs-mongoose-mongodb | PASS | 9s |  |
+| pnpm | mvvm-ts-none-memory | PASS | 7s |  |
+| bun | mvvm-js-esm-none-memory | PASS | 6s |  |
+| npm | mvvm-js-cjs-none-memory | PASS | 9s |  |
+| bun | mvvm-js-esm-prisma-sqlite | PASS | 20s |  |
+| npm | mvvm-js-cjs-prisma-sqlite | PASS | 22s |  |
+| pnpm | mvvm-ts-prisma-sqlite | PASS | 34s |  |
+| pnpm | mvvm-ts-prisma-postgres | PASS | 34s |  |
+| bun | mvvm-js-esm-prisma-postgres | PASS | 23s |  |
+| npm | mvvm-js-cjs-prisma-postgres | PASS | 23s |  |
+| bun | mvvm-js-esm-prisma-mysql | PASS | 21s |  |
+| npm | mvvm-js-cjs-prisma-mysql | PASS | 23s |  |
+| pnpm | mvvm-ts-prisma-mysql | PASS | 35s |  |
+| pnpm | mvvm-ts-prisma-mongodb | PASS | 33s |  |
+| bun | mvvm-js-esm-prisma-mongodb | PASS | 19s |  |
+| pnpm | mvvm-ts-drizzle-sqlite | PASS | 18s |  |
+| npm | mvvm-js-cjs-prisma-mongodb | PASS | 22s |  |
+| bun | mvvm-js-esm-drizzle-sqlite | PASS | 15s |  |
+| npm | mvvm-js-cjs-drizzle-sqlite | PASS | 12s |  |
+| bun | mvvm-js-esm-drizzle-postgres | PASS | 14s |  |
+| pnpm | mvvm-ts-drizzle-postgres | PASS | 17s |  |
+| npm | mvvm-js-cjs-drizzle-postgres | PASS | 15s |  |
+| pnpm | mvvm-ts-drizzle-mysql | PASS | 19s |  |
+| bun | mvvm-js-esm-drizzle-mysql | PASS | 14s |  |
+| npm | mvvm-js-cjs-drizzle-mysql | PASS | 13s |  |
+| pnpm | mvvm-ts-typeorm-sqlite | PASS | 10s |  |
+| bun | mvvm-ts-typeorm-postgres | PASS | 9s |  |
+| bun | mvvm-js-esm-mongoose-mongodb | PASS | 13s |  |
+| pnpm | mvvm-ts-mongoose-mongodb | PASS | 17s |  |
+| bun | sdd-ts-none-memory | PASS | 7s |  |
+| npm | mvvm-ts-typeorm-mysql | PASS | 25s |  |
+| npm | mvvm-js-cjs-mongoose-mongodb | PASS | 19s |  |
+| npm | sdd-js-esm-none-memory | PASS | 11s |  |
+| pnpm | sdd-js-cjs-none-memory | PASS | 8s |  |
+| pnpm | sdd-js-cjs-prisma-sqlite | PASS | 27s |  |
+| bun | sdd-ts-prisma-sqlite | PASS | 33s |  |
+| bun | sdd-ts-prisma-postgres | PASS | 30s |  |
+| npm | sdd-js-esm-prisma-sqlite | PASS | 46s |  |
+| bun | sdd-ts-prisma-mysql | PASS | 31s |  |
+| pnpm | sdd-js-cjs-prisma-postgres | PASS | 38s |  |
+| npm | sdd-js-esm-prisma-postgres | PASS | 45s |  |
+| npm | sdd-js-esm-prisma-mysql | PASS | 54s |  |
+| npm | sdd-js-esm-prisma-mongodb | PASS | 28s |  |
+| pnpm | sdd-js-cjs-prisma-mysql | PASS | 39s |  |
+| bun | sdd-ts-prisma-mongodb | PASS | 48s |  |
+| bun | sdd-ts-drizzle-sqlite | PASS | 26s |  |
+| pnpm | sdd-js-cjs-drizzle-sqlite | PASS | 23s |  |
+| pnpm | sdd-js-cjs-prisma-mongodb | PASS | 46s |  |
+| npm | sdd-js-esm-drizzle-sqlite | PASS | 41s |  |
+| bun | sdd-ts-drizzle-postgres | PASS | 20s |  |
+| pnpm | sdd-js-cjs-drizzle-postgres | PASS | 18s |  |
+| bun | sdd-ts-drizzle-mysql | PASS | 19s |  |
+| npm | sdd-js-esm-drizzle-postgres | PASS | 28s |  |
+| bun | sdd-ts-typeorm-sqlite | PASS | 17s |  |
+| npm | sdd-js-esm-drizzle-mysql | PASS | 32s |  |
+| pnpm | sdd-js-cjs-drizzle-mysql | PASS | 22s |  |
+| pnpm | sdd-ts-typeorm-mysql | PASS | 28s |  |
+| npm | sdd-ts-typeorm-postgres | PASS | 42s |  |
+| bun | sdd-ts-mongoose-mongodb | PASS | 32s |  |
+| npm | sdd-js-esm-mongoose-mongodb | PASS | 38s |  |
+| pnpm | layered-js-esm-none-memory | PASS | 14s |  |
+| npm | layered-ts-none-memory | PASS | 18s |  |
+| pnpm | sdd-js-cjs-mongoose-mongodb | PASS | 23s |  |
+| bun | layered-js-cjs-none-memory | PASS | 12s |  |
+| bun | layered-js-cjs-prisma-sqlite | PASS | 61s |  |
+| npm | layered-ts-prisma-sqlite | PASS | 70s |  |
+| npm | layered-ts-prisma-postgres | PASS | 69s |  |
+| pnpm | layered-js-esm-prisma-sqlite | PASS | 77s |  |
+| bun | layered-js-cjs-prisma-postgres | PASS | 28s |  |
+| pnpm | layered-js-esm-prisma-postgres | PASS | 38s |  |
+| npm | layered-ts-prisma-mysql | PASS | 31s |  |
+| pnpm | layered-js-esm-prisma-mysql | PASS | 34s |  |
+| bun | layered-js-cjs-prisma-mysql | PASS | 21s |  |
+| npm | layered-ts-prisma-mongodb | PASS | 27s |  |
+| bun | layered-js-cjs-prisma-mongodb | PASS | 22s |  |
+| pnpm | layered-js-esm-prisma-mongodb | PASS | 28s |  |
+| npm | layered-ts-drizzle-sqlite | PASS | 19s |  |
+| bun | layered-js-cjs-drizzle-sqlite | PASS | 14s |  |
+| pnpm | layered-js-esm-drizzle-sqlite | PASS | 17s |  |
+| npm | layered-ts-drizzle-postgres | PASS | 16s |  |
+| pnpm | layered-js-esm-drizzle-postgres | PASS | 16s |  |
+| bun | layered-js-cjs-drizzle-postgres | PASS | 12s |  |
+| npm | layered-ts-drizzle-mysql | PASS | 17s |  |
+| bun | layered-js-cjs-drizzle-mysql | PASS | 12s |  |
+| pnpm | layered-js-esm-drizzle-mysql | PASS | 16s |  |
+| npm | layered-ts-typeorm-sqlite | PASS | 9s |  |
+| pnpm | layered-ts-typeorm-postgres | PASS | 14s |  |
+| bun | layered-ts-typeorm-mysql | PASS | 12s |  |
+| pnpm | layered-js-esm-mongoose-mongodb | PASS | 14s |  |
+| npm | layered-ts-mongoose-mongodb | PASS | 16s |  |
+| bun | layered-js-cjs-mongoose-mongodb | PASS | 6s |  |

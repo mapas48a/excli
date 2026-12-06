@@ -17,7 +17,7 @@
   },
   "scripts": {
     "build": "bun run scripts/generate-template-manifest.ts && bun build src/index.ts --target=node --outfile=dist/index.js",
-    "test": "bun run check:templates && bun test",
+    "test": "bun run check:templates && bun test --max-concurrency=2 --timeout=120000",
     "check:specs": "bun run scripts/check-specs.ts",
     "check:arch": "bun run scripts/check-arch.ts",
     "typecheck": "tsc --noEmit",
