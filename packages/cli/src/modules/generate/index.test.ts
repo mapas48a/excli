@@ -718,7 +718,7 @@ test("R6-1: layered resource users refuses without changing app wiring", async (
       ).rejects.toThrow("Refusing to overwrite");
       expect(readFileSync(appPath, "utf8")).toBe(appBefore);
       expect(
-        readdirSync(join(projectRoot, "src/interfaces/http/routes")),
+        readdirSync(join(projectRoot, "src/interfaces/http/routes")).sort(),
       ).toEqual([`user.schema.${lang}`, `users.routes.${lang}`].sort());
     }
   } finally {
