@@ -1,14 +1,17 @@
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, normalize, relative } from 'node:path';
 export function editMarker(content:string,marker:string,addition:string):string|undefined{
  const lines=content.split(/\r?\n/),at=lines.indexOf(marker);if(at<0)return;
  const existing=lines.slice(at+1);if(existing.includes(addition))return content;
  const collected=[...new Set([...existing.filter(x=>x.trim()!==''),addition])].sort();
  return [...lines.slice(0,at+1),...collected].join('\n');
 }
-export function resolveEntry(pkg:Record<string,unknown>,sourceRoot:string,lang:'ts'|'js',configured?:string):string{
+export function resolveEntry(pkg:Record<string,unknown>,sourceRoot:string,lang:'ts'|'js',configured?:string,tsconfig:Record<string,unknown>={}):string{
  const exports=pkg.exports&&typeof pkg.exports==='object'?pkg.exports as Record<string,unknown>:{};const dot=exports['.'];const nested=dot&&typeof dot==='object'?dot as Record<string,unknown>:{};
  const raw=configured|| (typeof dot==='string'?dot:typeof nested.import==='string'?nested.import:typeof nested.default==='string'?nested.default:typeof pkg.module==='string'?pkg.module:typeof pkg.main==='string'?pkg.main:`${sourceRoot}/index.${lang}`);
- const clean=raw.replace(/^\.\//,'');if(clean.startsWith('dist/'))return join(sourceRoot,clean.slice(5).replace(/\.m?js$/i,`.${lang}`));return clean;
+ const clean=raw.replace(/^\.\//,'').replace(/\\/g,'/'),compiler=tsconfig.compilerOptions&&typeof tsconfig.compilerOptions==='object'?tsconfig.compilerOptions as Record<string,unknown>:{};
+ const outDir=typeof compiler.outDir==='string'?normalize(compiler.outDir).replace(/\\/g,'/').replace(/^\.\//,''):'dist',rootDir=typeof compiler.rootDir==='string'?normalize(compiler.rootDir).replace(/\\/g,'/').replace(/^\.\//,''):sourceRoot;
+ if(clean===outDir||clean.startsWith(`${outDir}/`)){const suffix=clean===outDir?'':clean.slice(outDir.length+1);return join(rootDir,suffix.replace(/\.(m?js|cjs)$/i,`.${lang}`));}
+ return clean;
 }
 export function exportSpecifier(entry:string,file:string,lang:'ts'|'js',module:'esm'|'cjs',nodeNext=true):string{
  const rel=relative(dirname(entry),file).replace(/\\/g,'/').replace(/\.(ts|js)$/,'');const spec=rel.startsWith('.')?rel:`./${rel}`;return module==='esm'&&(lang==='js'||nodeNext)?`${spec}.js`:spec;

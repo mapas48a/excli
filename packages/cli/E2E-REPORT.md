@@ -5,7 +5,7 @@
 - `bun run typecheck` — passed
 - `bun run check:specs` — passed (9 module specs; all acceptance criteria map to tests)
 - `bun run check:arch` — passed
-- `bun run test` — passed (34 tests)
+- `bun run test` — passed (47 tests)
 - `bun run build` — passed
 - `bun run pack:smoke` — passed (packed CLI runs through `npm exec`)
 - `bun run e2e` — passed (30 clean project runs)
@@ -13,7 +13,7 @@
 
 ## E2E matrix
 
-Each row installed the packed CLI and generated project with the listed package manager, installed project dependencies, typechecked, ran generated tests and build, booted the server and checked `/health`, `/users`, and 404 behavior, then exercised component generation and idempotent route wiring.
+Each row installed the packed CLI and generated project with the listed package manager, installed project dependencies, typechecked, ran generated tests and build, booted the server and checked `/health`, `/users`, and 404 behavior, then exercised component generation and idempotent route wiring. ORM rows also POST a user and verify the same ID appears in two later GET requests; Mongoose uses a MongoDB memory server in tests and E2E.
 
 | Package manager | Combo | Result |
 | --- | --- | --- |
@@ -50,4 +50,4 @@ Each row installed the packed CLI and generated project with the listed package 
 
 ## Known gaps
 
-The generated example API currently serves in-memory sample users. ORM layers add database models, configuration and dependencies, but do not connect persistence to the sample request handlers.
+The sample users repository uses the selected ORM for Prisma, Drizzle, TypeORM, and Mongoose; Prisma and Drizzle use SQLite by default and generated scripts create their schema before dev, test, and start. Mongoose requires a reachable MongoDB server at runtime; generated `docker-compose.yml` provides a local MongoDB service and startup reports how to configure it when the connection fails.
