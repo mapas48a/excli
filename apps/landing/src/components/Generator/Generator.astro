@@ -1,0 +1,29 @@
+---
+import './Generator.css';
+import CodeBlock from '../CodeBlock/CodeBlock.astro';
+import FileTree from '../FileTree/FileTree.astro';
+import SectionHeading from '../SectionHeading/SectionHeading.astro';
+import { after, before, generator, generatorHeading } from '../../data/generator';
+---
+
+<section class="gen section" id={generatorHeading.id} aria-labelledby={`${generatorHeading.id}-title`}>
+  <SectionHeading {...generatorHeading} />
+  <div class="split">
+    <div class="gen__text">
+      <h3 class="gen__title">{generator.title}</h3>
+      <p class="gen__body">{generator.body}</p>
+      <CodeBlock code={generator.command} prompt="$" copy />
+      <p class="gen__body">{generator.detection}</p>
+    </div>
+    <div class="gen__diff">
+      <div class="gen__pane">
+        <h3 class="gen__label">{generator.beforeLabel}</h3>
+        <FileTree nodes={before} label="Before generating" />
+      </div>
+      <div class="gen__pane gen__pane--after">
+        <h3 class="gen__label">{generator.afterLabel}</h3>
+        <FileTree nodes={after} label="After generating" />
+      </div>
+    </div>
+  </div>
+</section>

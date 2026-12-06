@@ -1,0 +1,17 @@
+---
+import './Faq.css';
+import SectionHeading from '../SectionHeading/SectionHeading.astro';
+import { faqHeading, faqItems } from '../../data/faq';
+---
+
+<section class="faq section" id={faqHeading.id} aria-labelledby={`${faqHeading.id}-title`}>
+  <SectionHeading {...faqHeading} />
+  <div class="faq__list">
+    {faqItems.map((item) => (
+      <details class="faq__item" name="faq" id={`faq-${item.id}`} data-faq>
+        <summary class="faq__question">{item.question}</summary>
+        <p class="faq__answer">{item.answer}</p>
+      </details>
+    ))}
+  </div>
+</section>

@@ -1,0 +1,61 @@
+.why__text {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+}
+
+.why__para {
+  max-width: var(--measure);
+  color: var(--muted);
+}
+
+.why__link {
+  justify-self: start;
+  font-weight: 600;
+}
+
+.why__compare {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.why__side {
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.why__side--after {
+  background: var(--term-bg);
+  border-color: var(--term-bg);
+  color: var(--term-ink);
+}
+
+.why__label {
+  margin-bottom: var(--space-3);
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+
+.why__side--after .why__label {
+  color: var(--term-dim);
+}
+
+.why__list {
+  display: grid;
+  gap: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+}
+
+.why__list--before li {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--accent);
+}
+
+.why__side--after li::before {
+  content: '$ ';
+  color: var(--term-accent);
+}

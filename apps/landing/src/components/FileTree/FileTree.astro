@@ -1,0 +1,26 @@
+---
+import './FileTree.css';
+import BrandLogo from '../BrandLogo/BrandLogo.astro';
+import { flattenTree } from '../../data/tree';
+import type { TreeNode } from '../../data/types';
+
+interface Props {
+  nodes: TreeNode[];
+  label: string;
+}
+
+const { nodes, label } = Astro.props;
+const rows = flattenTree(nodes);
+---
+
+<ul class="tree" role="list" aria-label={label}>
+  {rows.map((row) => (
+    <li class:list={['tree__row', { 'tree__row--dir': row.name.endsWith('/') }]}>
+      <span class="tree__prefix" aria-hidden="true">{row.prefix}</span>
+      {row.logo && <BrandLogo id={row.logo} size={16} />}
+      <span class="tree__name">{row.name}</span>
+      {row.note && <span class="tree__note">{row.note}</span>}
+      {row.tag && <span class="tree__tag">{row.tag}</span>}
+    </li>
+  ))}
+</ul>

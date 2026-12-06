@@ -1,0 +1,30 @@
+---
+import './Why.css';
+import SectionHeading from '../SectionHeading/SectionHeading.astro';
+import { why } from '../../data/why';
+import { site } from '../../data/site';
+---
+
+<section class="why section" id={why.id} aria-labelledby={`${why.id}-title`}>
+  <div class="split">
+    <div class="why__text">
+      <SectionHeading id={why.id} title={why.title} />
+      {why.paragraphs.map((text) => <p class="why__para">{text}</p>)}
+      <a class="why__link" href={site.repo}>{why.link.label}</a>
+    </div>
+    <div class="why__compare">
+      <div class="why__side">
+        <h3 class="why__label">{why.beforeLabel}</h3>
+        <ul role="list" class="why__list why__list--before">
+          {why.before.map((step) => <li>{step}</li>)}
+        </ul>
+      </div>
+      <div class="why__side why__side--after">
+        <h3 class="why__label">{why.afterLabel}</h3>
+        <ul role="list" class="why__list">
+          {why.after.map((step) => <li>{step}</li>)}
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>

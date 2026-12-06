@@ -1,0 +1,41 @@
+/* The heading draws a branch from the page trunk to the title. */
+.section-heading {
+  position: relative;
+  display: grid;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+  max-width: 48rem;
+}
+
+.section-heading::before {
+  content: '';
+  position: absolute;
+  top: 0.62em;
+  right: 100%;
+  width: calc(var(--branch) - var(--trunk-x) - 0.5rem);
+  height: 1px;
+  margin-right: 0.5rem;
+  background: var(--line);
+}
+
+.section-heading::after {
+  content: '';
+  position: absolute;
+  top: calc(0.62em - 4px);
+  right: calc(100% + var(--branch) - var(--trunk-x) - 0.5rem + 0.5rem);
+  width: 9px;
+  height: 9px;
+  background: var(--accent);
+  translate: 50% 0;
+}
+
+.section-heading__title {
+  font-size: var(--step-3);
+}
+
+.section-heading__lead {
+  max-width: var(--measure);
+  color: var(--muted);
+  font-size: var(--step-1);
+  line-height: 1.45;
+}

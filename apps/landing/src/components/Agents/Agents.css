@@ -1,0 +1,22 @@
+.agents__text {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
+
+.agents__text .section-heading {
+  margin-bottom: var(--space-4);
+}
+
+.agents__files {
+  padding: var(--space-5);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+@media (min-width: 60rem) {
+  .agents .split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  }
+}

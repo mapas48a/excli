@@ -1,0 +1,22 @@
+.tree-art {
+  display: block;
+  width: 100%;
+  max-width: 20rem;
+  height: auto;
+}
+
+.tree-art__trunk {
+  fill: var(--line);
+}
+
+.tree-art__block--ink {
+  fill: var(--term-ink);
+}
+
+.tree-art__block--line {
+  fill: var(--term-line);
+}
+
+.tree-art__block--accent {
+  fill: var(--accent);
+}

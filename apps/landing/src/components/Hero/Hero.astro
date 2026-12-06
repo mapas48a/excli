@@ -1,0 +1,25 @@
+---
+import './Hero.css';
+import BrandLogo from '../BrandLogo/BrandLogo.astro';
+import Terminal from '../Terminal/Terminal.astro';
+import { hero } from '../../data/hero';
+import { terminalLines, terminalTitle } from '../../data/terminal';
+---
+
+<section class="hero section" aria-labelledby="hero-title">
+  <div class="hero__copy">
+    <h1 id="hero-title" class="hero__title">{hero.title}</h1>
+    <p class="hero__lead">{hero.lead}</p>
+    <p class="hero__actions">
+      <a class="button" href={hero.primary.href}>{hero.primary.label}</a>
+      <a class="hero__link" href={hero.secondary.href}>{hero.secondary.label}</a>
+    </p>
+    <p class="hero__note">
+      <BrandLogo id="express" size={28} label />
+      <span>{hero.note}</span>
+    </p>
+  </div>
+  <div class="hero__demo">
+    <Terminal title={terminalTitle} lines={terminalLines} />
+  </div>
+</section>

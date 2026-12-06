@@ -1,0 +1,16 @@
+---
+import './Cta.css';
+import TreeArt from '../TreeArt/TreeArt.astro';
+import { cta } from '../../data/hero';
+---
+
+<section class="cta section" aria-labelledby="cta-title">
+  <div class="cta__panel">
+    <div class="cta__text">
+      <h2 id="cta-title" class="cta__title">{cta.title}</h2>
+      <p class="cta__lead">{cta.lead}</p>
+    </div>
+    <a class="button" href={cta.action.href}>{cta.action.label}</a>
+    <TreeArt />
+  </div>
+</section>

@@ -1,0 +1,48 @@
+.gen__text {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+}
+
+.gen__title {
+  font-size: var(--step-2);
+}
+
+.gen__body {
+  max-width: var(--measure);
+  color: var(--muted);
+}
+
+.gen__diff {
+  display: grid;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.gen__pane {
+  padding: var(--space-5);
+}
+
+.gen__pane--after {
+  border-top: 1px solid var(--line);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.gen__label {
+  margin-bottom: var(--space-2);
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+
+@media (min-width: 40rem) {
+  .gen__diff {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .gen__pane--after {
+    border-top: 0;
+    border-left: 1px solid var(--line);
+    box-shadow: none;
+  }
+}

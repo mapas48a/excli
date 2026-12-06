@@ -1,0 +1,18 @@
+---
+import './Footer.css';
+import BrandLogo from '../BrandLogo/BrandLogo.astro';
+import Logo from '../Logo/Logo.astro';
+import { site } from '../../data/site';
+---
+
+<footer class="footer">
+  <div class="container footer__inner">
+    <Logo />
+    <p class="footer__tagline">{site.tagline}</p>
+    <a class="footer__repo" href={site.repo}>
+      <BrandLogo id="github" size={18} />
+      <span>GitHub repository</span>
+    </a>
+    <p class="footer__license">{site.footerNote}</p>
+  </div>
+</footer>

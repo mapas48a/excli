@@ -1,0 +1,19 @@
+---
+import './TreeArt.css';
+import { artBlocks, artGrid } from '../../data/art';
+
+const height = artBlocks.length * artGrid.row + artGrid.row;
+---
+
+<svg class="tree-art" viewBox={`0 0 280 ${height}`} aria-hidden="true" focusable="false">
+  <rect class="tree-art__trunk" x="6" y="0" width="2" height={height} />
+  {artBlocks.map((block, index) => (
+    <rect
+      class={`tree-art__block tree-art__block--${block.tone}`}
+      x={artGrid.left + block.depth * artGrid.indent}
+      y={index * artGrid.row + artGrid.row / 2}
+      width={block.width}
+      height={artGrid.block}
+    />
+  ))}
+</svg>

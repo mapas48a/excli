@@ -1,0 +1,24 @@
+---
+import './Architectures.css';
+import FileTree from '../FileTree/FileTree.astro';
+import SectionHeading from '../SectionHeading/SectionHeading.astro';
+import { architectures, architecturesHeading } from '../../data/architectures';
+---
+
+<section
+  class="arch section"
+  id={architecturesHeading.id}
+  aria-labelledby={`${architecturesHeading.id}-title`}
+>
+  <SectionHeading {...architecturesHeading} />
+  <ol role="list" class="arch__grid">
+    {architectures.map((arch) => (
+      <li class="arch__item">
+        <h3 class="arch__name">{arch.name}</h3>
+        <p class="arch__summary">{arch.summary}</p>
+        <FileTree nodes={arch.tree} label={`${arch.name} folder structure`} />
+        <code class="arch__flag">{arch.flag}</code>
+      </li>
+    ))}
+  </ol>
+</section>

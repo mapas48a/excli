@@ -1,0 +1,81 @@
+/* Page skeleton: a centred column and the "trunk", a vertical line the sections branch from. */
+.container {
+  width: min(100% - 2 * var(--gutter), var(--page));
+  margin-inline: auto;
+}
+
+.trunk {
+  --trunk-x: 0.5rem;
+  --branch: 2.25rem;
+
+  position: relative;
+  padding-left: var(--branch);
+}
+
+.trunk::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 var(--trunk-x);
+  width: 1px;
+  background: var(--line);
+  transform-origin: top;
+  animation: trunk-grow 1.4s var(--ease) both;
+}
+
+@keyframes trunk-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+.section {
+  position: relative;
+  padding-block: var(--space-8);
+}
+
+.section + .section {
+  border-top: 1px solid var(--line);
+}
+
+
+.split {
+  display: grid;
+  gap: var(--space-6);
+}
+
+@media (min-width: 60rem) {
+  .split {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-7);
+    align-items: start;
+  }
+}
+
+@media (min-width: 48rem) {
+  .trunk {
+    --branch: 3.5rem;
+  }
+}
+
+.button {
+  display: inline-block;
+  padding: var(--space-3) var(--space-5);
+  background: var(--color-button-primary-bg);
+  color: var(--color-button-primary-text);
+  border: 0;
+  border-radius: var(--radius-md);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 4px 4px 0 var(--accent);
+  transition: translate var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease);
+}
+
+.button:hover {
+  background: var(--color-button-primary-bg-hover);
+  translate: 2px 2px;
+  box-shadow: 2px 2px 0 var(--accent);
+}
+
+.split > * {
+  min-width: 0;
+}

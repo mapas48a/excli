@@ -1,0 +1,38 @@
+---
+import './Tabs.css';
+import BrandLogo from '../BrandLogo/BrandLogo.astro';
+import CodeBlock from '../CodeBlock/CodeBlock.astro';
+import type { InstallCommand } from '../../data/types';
+
+interface Props {
+  items: InstallCommand[];
+  label: string;
+}
+
+const { items, label } = Astro.props;
+---
+
+<div class="tabs" data-tabs>
+  <div class="tabs__list" role="tablist" aria-label={label}>
+    {items.map((item, index) => (
+      <button
+        type="button"
+        role="tab"
+        class="tabs__tab"
+        id={`tab-${item.id}`}
+        aria-controls={`panel-${item.id}`}
+        aria-selected={index === 0}
+        tabindex={index === 0 ? 0 : -1}
+        data-tab={item.id}
+      >
+        <BrandLogo id={item.logo} size={16} />
+        <span>{item.label}</span>
+      </button>
+    ))}
+  </div>
+  {items.map((item) => (
+    <div role="tabpanel" id={`panel-${item.id}`} aria-labelledby={`tab-${item.id}`} data-panel={item.id}>
+      <CodeBlock code={item.command} prompt="$" copy />
+    </div>
+  ))}
+</div>

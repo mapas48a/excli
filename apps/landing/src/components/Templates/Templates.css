@@ -1,0 +1,13 @@
+.tpl__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.tpl__item {
+  padding: var(--space-2) var(--space-3);
+  border: 1px dashed var(--muted);
+  border-radius: var(--radius-sm);
+  font-size: var(--step--1);
+}
