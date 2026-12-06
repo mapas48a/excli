@@ -1,0 +1,10 @@
+{
+  "name": "excli-monorepo",
+  "private": true,
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "cli": "bun run packages/cli/src/index.ts",
+    "test": "bun test packages/cli",
+    "build": "bun run --cwd packages/cli build"
+  }
+}
