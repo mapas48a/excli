@@ -14,6 +14,10 @@ Ese trabajo es repetitivo y fácil de hacer mal. Otros ecosistemas ya lo resolvi
 
 `excli` hace por Express lo que esas herramientas hacen por sus ecosistemas. Eliges las opciones una vez y obtienes un proyecto funcional y listo para agentes. Después generas componentes nuevos con un solo comando, en lugar de escribir el boilerplate a mano.
 
+## Estado
+
+Versión `0.1.0`. El paquete **todavía no está publicado en npm**. Por ahora, instala desde el código fuente (ver [Instalación](#instalación)). Tras la primera publicación, el uso previsto es `npx excli new my-api` (o `pnpm dlx` / `bunx`).
+
 ## Requisitos
 
 - Node.js >= 20
@@ -105,7 +109,7 @@ Las combinaciones inválidas se rechazan con un mensaje:
 | un ORM con una base de datos no soportada | por ejemplo `typeorm does not support database mongodb` |
 | `--template <id>` con un flag en conflicto | `--template <id> conflicts with --<flag> <value>` |
 
-`excli new` escribe `excli.json` con tus elecciones (`lang`, `arch`, `orm`, `validation`, `agents`, `sourceRoot`, `entry`, y `db` cuando elegiste un ORM), para que los comandos posteriores sean exactos.
+`excli new` escribe `excli.json` con tus elecciones (`lang`, `arch`, `orm`, `validation`, `agents`, `pm`, `sourceRoot`, `entry`, y `db` cuando elegiste un ORM), para que los comandos posteriores sean exactos.
 
 ### `excli new component <type> <name>`
 
@@ -141,11 +145,10 @@ Añade una capa a un proyecto Express existente.
 | Comando | Comportamiento |
 |---|---|
 | `excli add orm <prisma\|drizzle\|typeorm\|mongoose>` | Reescribe la capa de API de ejemplo (app, server, rutas, modelos, controladores, repositorio) para usar el ORM, actualiza `package.json` y `excli.json`, e instala dependencias (omítelo con `--no-install`). Como reescribe archivos, se niega a ejecutarse sin `--force`. Cada archivo que reemplaza se guarda antes junto a él como `<file>.excli-bak`. `--dry-run` lista los archivos. |
-| `excli add validation none` | Solo actualiza `excli.json`. |
-| `excli add validation <zod\|valibot\|joi\|class-validator>` | Rechazado con una pista para crear el proyecto con `--validation`: añadir solo la validación no puede conectar el controlador existente. |
+| `excli add validation <none\|zod\|valibot\|joi\|class-validator>` | Siempre rechazado, con una pista para crear el proyecto con `--validation`. Añadir una librería no puede conectar el controlador existente, y `none` no puede quitar la capa configurada. Usa `excli new <name> --validation none` para empezar sin validación. |
 | `excli add agents <lista>` | Escribe los archivos de agente (por ejemplo `cursor,copilot`) y los une en `excli.json`. Se niega a sobrescribir un archivo de agente existente sin `--force`. |
 
-Rigen las mismas reglas de lenguaje: `typeorm` y `class-validator` requieren TypeScript. Si el ORM ya está configurado, excli muestra `Already configured`.
+Rigen las mismas reglas de lenguaje: `typeorm` requiere TypeScript. `add orm` tampoco reemplaza un ORM. Pedir el ORM que el proyecto ya usa muestra `Already configured: orm prisma` y no cambia nada. Pedir uno distinto falla con `ORM already configured: prisma; scaffold a new project or remove it first`. Úsalo en un proyecto sin ORM (`orm: none`).
 
 ```sh
 excli add orm prisma --force
@@ -154,7 +157,22 @@ excli add agents cursor,copilot
 
 ### `excli doctor`
 
-Informa de la información detectada del proyecto y de los problemas: lenguaje, sistema de módulos, gestor de paquetes, arquitectura, ORM, validación, raíz de código, archivo de entrada y versiones de Node y Bun. Usa `--json` para salida legible por máquinas. Termina con código distinto de cero si encuentra problemas.
+Informa de la información detectada del proyecto y de los problemas. Salida de texto:
+
+```
+Express project: yes
+Language: ts
+Package manager: pnpm
+Architecture: mvc
+ORM: none
+Validation: zod
+Entry: src/index.ts
+Node: v22.12.0
+Bun: 1.2.0
+Problems: none
+```
+
+`--json` añade `root`, `hasPackage`, `module`, `sourceRoot` y `db`, y lista los problemas en un array `problems`. Termina con código distinto de cero si encuentra problemas. Ejecútalo dentro de un proyecto.
 
 ### Flags globales
 
@@ -292,7 +310,7 @@ Tipos: `controller`, `service`, `route`, `model`, `middleware`, `schema`, `repos
 
 - `schema` es un schema de validación en la librería elegida del proyecto.
 - `resource` crea repositorio, modelo, servicio, schema, controlador, rutas y un test de una sola vez, y monta las rutas en `src/app.ts`. Úsalo para añadir una funcionalidad completa.
-- **Los componentes sueltos son autosuficientes.** `excli g controller products` también crea el repositorio, el servicio y el schema que importa el controlador, así que el proyecto sigue pasando el typecheck. `excli g service users/profile` también crea el repositorio que usa. `excli g route things` también crea y monta la cadena del controlador. Los archivos simples como `middleware`, `view`, `model`, `repository`, `schema`, `test`, `interface` y `class` crean solo lo suyo. `excli g spec billing` crea `specs/billing/billing.spec.md`.
+- **Los componentes sueltos son autosuficientes.** `excli g controller products` también crea el repositorio, el servicio y el schema que importa el controlador, así que el proyecto sigue pasando el typecheck. `excli g service users/profile` también crea el repositorio que usa. `excli g route things` también crea y monta la cadena del controlador. Los archivos simples como `middleware`, `view`, `model`, `repository`, `schema`, `test`, `interface` y `class` crean solo lo suyo. `excli g spec billing` crea `specs/billing.spec.md`; se niega a sobrescribir un nombre existente sin `--force`, así que en un proyecto `sdd` (que ya tiene `specs/users.spec.md`) usa un nombre nuevo.
 
 ```sh
 excli g controller products
@@ -309,14 +327,14 @@ Created src/models/posts/posts.model.ts
 Created src/models/posts/index.ts
 Created src/services/posts/posts.service.ts
 Created src/services/posts/index.ts
-Created src/routes/posts/posts.schema.ts
-Created src/routes/posts/index.ts
+Created src/schemas/posts/posts.schema.ts
+Created src/schemas/posts/index.ts
 Created src/controllers/posts/posts.controller.ts
 Created src/controllers/posts/index.ts
 Created src/routes/posts/posts.routes.ts
+Created src/routes/posts/index.ts
 Updated src/app.ts
 Created src/test/posts.test.ts
-Created src/test/index.ts
 ```
 
 Cada carpeta de componente recibe un barrel `index.ts` con un bloque `// excli:exports`:
@@ -341,7 +359,7 @@ Cómo se comporta:
 - **Salida coherente.** TypeScript produce `.ts` con tipos. JavaScript ESM produce `.js` ESM. JavaScript CommonJS produce `.js` CommonJS.
 - **Una carpeta por componente.** Los nombres se normalizan: kebab-case para archivos, PascalCase para clases (`UsersController`), camelCase para variables. Se permiten nombres anidados como `users/profile`. La estructura sigue la arquitectura. Por ejemplo, en `sdd` el resultado es `src/modules/users/users.controller.ts`.
 - **Seguro por defecto.** excli nunca sobrescribe un archivo existente salvo que pases `--force`. Muestra los archivos que crea y actualiza. `--dry-run` muestra `Would write ...` y no escribe nada.
-- **Opciones.** `--no-barrel` omite el barrel. `--flat` omite la carpeta del componente. `--force` permite sobrescribir. `--path <dir>` cambia la ubicación. `--no-export` omite la exportación a la entrada para `interface` y `class`. `--force-detect` omite la comprobación de Express.
+- **Opciones.** `--no-barrel` omite el barrel. `--flat` pone los archivos en la carpeta de la capa, sin carpeta por componente (`excli g service users/profile --flat` escribe `src/services/profile.service.ts`). `--force` permite sobrescribir. `--path <dir>` cambia la ubicación. `--no-export` omite la exportación a la entrada para `interface` y `class`. `--force-detect` omite la comprobación de Express.
 - **Conexión automática.** Las rutas se montan en `src/app.ts`, y los componentes se exportan desde los barrels de su carpeta. Las ediciones son idempotentes: ejecutar dos veces no duplica líneas. Usan ediciones de texto ancladas (marcadores `// excli:routes` y `// excli:exports` en el proyecto generado). Si falta `src/app.ts`, excli muestra una línea `Hint:` y continúa.
 
 ## Auto-exportación a la entrada
@@ -351,7 +369,7 @@ excli g interface user-dto
 excli g class mailer
 ```
 
-`interface` es solo para TypeScript. `class` funciona en TypeScript y JavaScript. Ubicaciones por defecto:
+`interface` es solo para TypeScript: en un proyecto JavaScript `excli g interface` falla con `Interfaces require a TypeScript project`, y el `AGENTS.md` generado no lo lista. `class` funciona en TypeScript y JavaScript. Ubicaciones por defecto (en proyectos `sdd` van bajo `src/modules/<name>/`):
 
 - `src/interfaces/<name>/<name>.interface.ts`
 - `src/classes/<name>/<name>.class.ts`
@@ -378,7 +396,7 @@ La capa `agents` escribe archivos según `--agents`:
 | `cursor` | `.cursor/rules/*.mdc` |
 | `copilot` | `.github/copilot-instructions.md` |
 
-`AGENTS.md` real generado (mvc, sin ORM, zod):
+`AGENTS.md` real generado (TypeScript, mvc, sin ORM, zod, npm):
 
 ```md
 # Project instructions
@@ -386,40 +404,82 @@ La capa `agents` escribe archivos según `--agents`:
 Stack: Express ts, mvc, none, zod.
 
 ## Folder map
-controllers, services, models, routes, schemas. Tests live in src/test/; generated API specifications live in specs/.
+
+- src/
+- src/config/
+- src/controllers/
+- src/controllers/users/
+- src/db/
+- src/middlewares/
+- src/models/
+- src/models/users/
+- src/routes/
+- src/routes/users/
+- src/services/
+- src/services/users/
+- src/test/
+- src/views/
+  Tests live in src/test/.
 
 ## Naming
+
 Use lowercase kebab-case for names and paths. Resources use plural collection names, for example users or billing/invoices.
 
 ## Generation
-Use npx excli g resource users for a complete route, controller, schema, test, and repository wiring. Available types: controller, service, route, model, middleware, schema, repository, viewmodel, view, spec, interface, class, resource, test. ...
+
+Use npx excli g resource users for a complete route, controller, schema, test, and repository wiring. Available types: controller, service, route, model, middleware, schema, repository, viewmodel, view, spec, interface, class, resource, test. Use npx excli g interface user-dto and npx excli g class mailer for standalone types; they are exported from the package entry. Use npx excli g spec users for the specification.
 
 ## Verify changes
+
 Run npm run typecheck, npm run build, and npm test. The example repository is in memory; persistence resets on restart.
+
+Keep secrets out of source control; set PORT and database credentials in .env.
 ```
 
-El contenido está en inglés. La línea del stack, el mapa de carpetas, el comando del generador (`npx`, `pnpm dlx` o `bunx` según el gestor de paquetes) y los pasos de verificación cambian con tus elecciones. Con un ORM, la verificación también cubre `DATABASE_URL`, el script `db:*` y `docker compose up -d`. Un proyecto `sdd` añade una sección `## SDD workflow`: leer y actualizar el archivo correspondiente en `specs/`, escribir un test que falle en `src/test/`, implementar, y ejecutar typecheck, build y tests.
+El contenido está en inglés y se adapta al proyecto:
 
-`CLAUDE.md` apunta a `AGENTS.md` e indica a Claude Code que revise la especificación del recurso y los tests antes de editar, ejecute las comprobaciones documentadas y conserve los marcadores generados. La skill `.claude/skills/excli-dev/SKILL.md` lleva las mismas instrucciones del proyecto. Los archivos de Cursor y Copilot usan el mismo contenido. A los agentes se les indica preferir `excli g` frente a escribir archivos a mano.
+- La línea del stack, el mapa de carpetas, el comando del generador (`npx`, `pnpm dlx` o `bunx`, según el gestor guardado en `excli.json`) y los pasos de verificación siguen tus elecciones.
+- **TypeScript frente a JavaScript.** Un proyecto JavaScript no tiene el tipo `interface`, así que su `AGENTS.md` lo omite y menciona solo `excli g class mailer`.
+- Con un ORM, la verificación también cubre `DATABASE_URL`, el script `db:*` y `docker compose up -d`.
+- Un proyecto `sdd` lista `specs/` en el mapa de carpetas, indica usar `excli g spec <new-name>` y añade una sección `## SDD workflow`: leer y actualizar el archivo correspondiente en `specs/`, escribir un test que falle en `src/test/`, implementar, y ejecutar typecheck, build y tests.
+
+`CLAUDE.md` es corto. Apunta a `AGENTS.md` como contrato del proyecto, indica a Claude Code que use el generador de excli para rutas, recursos y componentes nuevos, que ejecute typecheck y tests antes de terminar, y que revise los diffs generados y verifique la persistencia tras cambios de esquema. La skill `.claude/skills/excli-dev/SKILL.md` lleva las mismas instrucciones del proyecto que `AGENTS.md`. Los archivos de Cursor y Copilot usan el mismo contenido. A los agentes se les indica preferir `excli g` frente a escribir archivos a mano.
 
 ### Skill de agente para este CLI
 
 Este repositorio incluye una skill que enseña a los agentes de código cuándo y cómo usar excli: [`skills/excli/SKILL.md`](skills/excli/SKILL.md).
 
-## Estructura del repositorio
+## Estructura del proyecto
+
+El repositorio es un workspace de Bun. El CLI es un **monolito modular**: un solo paquete dividido en módulos. Cada módulo es accesible solo a través de su `index.ts`, y `bun run check:arch` lo verifica.
 
 ```
 excli/
-├─ packages/cli/     # el paquete npm "excli"
-│  ├─ src/           # cli/, modules/<name>/, shared/
-│  ├─ specs/         # una spec por módulo, con ids AC
-│  ├─ layers/        # base, lang, arch, orm, validation, agents
-│  └─ templates/     # una carpeta por template: templates/<id>/index.ts
-├─ apps/landing/     # landing page en Astro
-├─ skills/excli/     # skill de agente para usar excli
-├─ CONTRIBUTING.md
-└─ docs/SPEC.md      # especificación de producto e ingeniería
+├─ packages/cli/                 # el paquete npm "excli"
+│  ├─ src/
+│  │  ├─ cli/                    # parseo de argumentos y despacho de comandos
+│  │  ├─ modules/
+│  │  │  ├─ add/                 # excli add (orm, validation, agents)
+│  │  │  ├─ agents/              # AGENTS.md, CLAUDE.md, archivos de cursor y copilot
+│  │  │  ├─ catalog/             # layers, templates, versiones de dependencias
+│  │  │  ├─ detect/              # detección del proyecto
+│  │  │  ├─ doctor/              # excli doctor
+│  │  │  ├─ generate/            # excli g y excli new component
+│  │  │  ├─ scaffold/            # excli new
+│  │  │  └─ wiring/              # ediciones idempotentes de app.ts y barrels
+│  │  └─ shared/                 # helpers pequeños sin dependencias de módulos
+│  ├─ specs/                     # una spec por módulo, con ids AC
+│  ├─ layers/                    # base, lang, arch, orm, validation, agents
+│  └─ templates/                 # una carpeta por template: templates/<id>/index.ts
+├─ apps/landing/                 # landing page en Astro
+├─ skills/excli/                 # skill de agente para usar excli
+├─ docs/SPEC.md                  # especificación de producto e ingeniería
+└─ CONTRIBUTING.md
 ```
+
+## Landing
+
+`apps/landing` es la landing page del proyecto, un sitio estático en [Astro](https://astro.build). Ejecútala desde la raíz del repositorio con `bun run --cwd apps/landing dev`, o constrúyela con `bun run --cwd apps/landing build`. Su [README](apps/landing/README.md) lista los comandos y la estructura.
 
 ## Contribuir
 

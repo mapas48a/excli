@@ -41,10 +41,13 @@ bun run cli new /tmp/excli-try --yes --no-install --no-git
 ```
 packages/cli/src/cli/             # argument parsing and command dispatch
 packages/cli/src/modules/<name>/  # one module per capability (index.ts is its public API)
+                                  # add, agents, catalog, detect, doctor, generate, scaffold, wiring
 packages/cli/src/shared/          # small helpers with no module dependencies
 packages/cli/specs/<name>.md      # one spec per module
 packages/cli/layers/              # base, lang, arch, orm, validation, agents
 packages/cli/templates/<id>/      # one folder per template
+apps/landing/                     # Astro landing page (own README)
+skills/excli/SKILL.md             # agent skill for using excli
 ```
 
 ## TDD and specs with AC ids
