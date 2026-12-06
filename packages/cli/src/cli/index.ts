@@ -31,14 +31,7 @@ Discovery
 
 Global options
   -h, --help  -v, --version  --dry-run  --json
-  --lang ts|js --arch mvc|mvvm|sdd|layered
-  --orm none|prisma|drizzle|typeorm|mongoose --db postgres|mysql|sqlite|mongodb
-  --validation none|zod|valibot|joi|class-validator
-  --agents agents-md,claude,cursor,copilot,none --pm npm|pnpm|bun
-  --install / --no-install --git / --no-git --yes --force --cjs
-  --module esm|cjs --flat --no-barrel --no-export --path <path> --force-detect
-  --module esm|cjs (JavaScript projects)
-  --template <id> --name <name> --path <path>
+  See excli new --help and excli g --help for command-specific options.
 
 Examples
   excli new api --arch mvc --lang ts --validation zod
@@ -89,7 +82,8 @@ Options
   --force                           Replace files in a non-empty destination
   --yes                             Accept defaults without prompting
   --dry-run                         Show planned files without writing
-  --cjs, --module cjs               Use CommonJS JavaScript output
+  --cjs                             Alias for --module cjs
+  --module esm|cjs                  Select JavaScript module output
   -h, --help                        Show this help
 
 Examples
@@ -145,7 +139,7 @@ async function doAdd(kind:string,value:string|boolean|undefined,dryRun=false,for
  const d=detect();if(!d.hasPackage)throw new Error('No package.json found in this directory or any parent directory.');if(!d.isExpress)throw new Error('No Express project detected. Run this inside an Express project.');if(!['orm','validation','agents'].includes(kind))throw new Error(`Unsupported layer type: ${kind}`);if(kind==='orm'&&typeof value!=='string')throw new Error('Usage: excli add orm <prisma|drizzle|typeorm|mongoose>');if(kind==='agents'&&value==='none')throw new Error('Choose one or more agent files, or omit the command to keep the existing selection.');
  const configPath=join(d.root,'excli.json'),config=existsSync(configPath)?JSON.parse(readFileSync(configPath,'utf8')) as Record<string,unknown>:{lang:d.lang,arch:d.arch,orm:d.orm,validation:d.validation,sourceRoot:d.sourceRoot,entry:d.entry};
  const requested=typeof value==='string'?value:(kind==='agents'?'agents-md':'none');if(kind==='orm'&&String(config.orm||'none')===requested){console.log(`Already configured: ${kind} ${requested}`);return;}if(kind==='validation'&&requested==='none')throw new Error('Adding validation none does not remove the configured validation layer; scaffold with --validation none instead.');if(kind==='validation'&&requested!=='none')throw new Error('Adding validation alone cannot safely wire the existing controller; scaffold with --validation to apply it.');const pkgPath=join(d.root,'package.json'),manifest=JSON.parse(readFileSync(pkgPath,'utf8')) as Record<string,unknown>;
- const plan=planAdd({config,manifest,kind:kind as 'orm'|'validation'|'agents',value:requested,module:d.module,force:force||dryRun});await formatGeneratedFiles(plan.files);if(dryRun){console.log(`Would update ${displayPath(configPath,d.root)}`);console.log(`Would update ${displayPath(pkgPath,d.root)}`);for(const path of plan.files.keys()){const full=join(d.root,path);console.log(`Would ${existsSync(full)?'update':'create'} ${displayPath(full,d.root)}`);}return;}for(const path of plan.files.keys()){const full=join(d.root,path);if(existsSync(full)&&!force)throw new Error(`Refusing to overwrite ${displayPath(full,d.root)}; use --force`);}const {atomicWrite}=await import('../shared/fs.js');if(force)for(const file of [configPath,pkgPath])if(existsSync(file))atomicWrite(`${file}.excli-bak`,readFileSync(file,'utf8'));atomicWrite(configPath,JSON.stringify(plan.config,null,2)+'\n');atomicWrite(pkgPath,JSON.stringify(plan.manifest,null,2)+'\n');
+ const plan=planAdd({config,manifest,kind:kind as 'orm'|'validation'|'agents',value:requested,module:d.module,force:force||dryRun});await formatGeneratedFiles(plan.files);if(kind==='agents')for(const [path,content]of plan.files){const full=join(d.root,path);if(existsSync(full)&&readFileSync(full,'utf8')===content)plan.files.delete(path);}if(dryRun){console.log(`Would update ${displayPath(configPath,d.root)}`);console.log(`Would update ${displayPath(pkgPath,d.root)}`);for(const path of plan.files.keys()){const full=join(d.root,path);console.log(`Would ${existsSync(full)?'update':'create'} ${displayPath(full,d.root)}`);}return;}for(const path of plan.files.keys()){const full=join(d.root,path);if(existsSync(full)&&!force)throw new Error(`Refusing to overwrite ${displayPath(full,d.root)}; use --force`);}const {atomicWrite}=await import('../shared/fs.js');if(force)for(const file of [configPath,pkgPath])if(existsSync(file))atomicWrite(`${file}.excli-bak`,readFileSync(file,'utf8'));atomicWrite(configPath,JSON.stringify(plan.config,null,2)+'\n');atomicWrite(pkgPath,JSON.stringify(plan.manifest,null,2)+'\n');
  for(const [path,content]of plan.files){const full=join(d.root,path),existed=existsSync(full);if(existed&&force)atomicWrite(`${full}.excli-bak`,readFileSync(full,'utf8'));atomicWrite(full,content);console.log(`${existed?'Updated':'Created'} ${displayPath(full,d.root)}`);}
  if(kind!=='agents'&&requested!=='none'&&!noInstall){const args=d.pm==='npm'?['install','--no-audit','--no-fund']:['install'];const r=spawnSync(d.pm,args,{cwd:d.root,stdio:'ignore'});if(r.status!==0)throw new Error(`${d.pm} install failed`);}console.log(`Added ${kind}: ${requested}${kind==='orm'?'; replaced the example API layer and connected repository persistence':''}`);
 }

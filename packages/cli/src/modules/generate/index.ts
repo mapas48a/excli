@@ -24,7 +24,7 @@ function addSddExport(content:string,name:string,spec:string,module:'esm'|'cjs')
 export function componentPath(arch:string,type:string,name:string,sourceRoot:string,lang:'ts'|'js'):string{
  const parts=name.split('/').map(kebab).filter(Boolean),stem=parts.at(-1)||'component';
  if(type==='test')return join(sourceRoot,'test',...parts.slice(0,-1),`${stem}.test.${lang}`);
- if(type==='spec')return join('specs',...parts,`${stem}.spec.md`);
+ if(type==='spec')return join('specs',`${parts.join('-')||stem}.spec.md`);
  if(type==='schema'){
   const folder=arch==='sdd'?'modules':arch==='layered'?'interfaces/http/schemas':'schemas';
   return join(sourceRoot,folder,...parts,`${stem}.schema.${lang}`);

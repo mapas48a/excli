@@ -244,9 +244,9 @@ test('AC-generate-11: every standalone component resolves imports and checks in 
 test('AC-generate-12: spec output has no source barrel', async () => {
   const root = mkdtempSync(join(tmpdir(), 'excli-spec-layout-'));
   try {
-    await generateComponent('spec', 'billing', project(root), options);
-    expect(existsSync(join(root, 'specs/billing/billing.spec.md'))).toBe(true);
-    expect(existsSync(join(root, 'specs/billing/index.ts'))).toBe(false);
+    await generateComponent('spec', 'billing', project(root, 'sdd'), options);
+    expect(existsSync(join(root, 'specs/billing.spec.md'))).toBe(true);
+    expect(existsSync(join(root, 'specs/billing/billing.spec.md'))).toBe(false);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
