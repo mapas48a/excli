@@ -255,7 +255,7 @@ function readFiles(root: string): string[] {
   return files;
 }
 
-function assertStatic(project: string): void {
+function assertStatic(project: string, baseline?: Map<string, string>): void {
   const pkg = JSON.parse(
     readFileSync(join(project, "package.json"), "utf8"),
   ) as Record<string, Record<string, string>>;
@@ -302,7 +302,7 @@ function assertStatic(project: string): void {
   for (const file of readFiles(project)) {
     if (
       !/\.(?:ts|js|mjs|cjs)$/.test(file) ||
-      /[\\/]node_modules[\\/]/.test(file)
+      /[\\/]node_modules[\\/]|[\\/]src[\\/]generated[\\/]/.test(file)
     )
       continue;
     const source = readFileSync(file, "utf8");
@@ -316,12 +316,30 @@ function assertStatic(project: string): void {
       /(?:from\s*|import\s*|require\s*\()\s*['"]([^'"]+)['"]/g,
     )) {
       const spec = match[1]!;
-      if (
-        spec.startsWith(".") ||
-        spec.startsWith("node:") ||
-        builtins.has(spec)
-      )
+      if (spec.startsWith(".")) {
+        const target = resolve(dirname(file), spec);
+        const candidates = [
+          target,
+          `${target}.ts`,
+          `${target}.js`,
+          `${target}.mjs`,
+          `${target}.cjs`,
+          target.replace(/\.m?js$/i, ".ts"),
+          target.replace(/\.ts$/i, ".js"),
+          join(target, "index.ts"),
+          join(target, "index.js"),
+        ];
+        if (
+          !candidates.some(exists) &&
+          !(
+            spec.includes("/generated/prisma/") &&
+            exists(join(project, "prisma/schema.prisma"))
+          )
+        )
+          throw new Error(`${relative(project, file)} imports missing ${spec}`);
         continue;
+      }
+      if (spec.startsWith("node:") || builtins.has(spec)) continue;
       const dependency = spec.startsWith("@")
         ? spec.split("/").slice(0, 2).join("/")
         : spec.split("/")[0]!;
@@ -329,6 +347,34 @@ function assertStatic(project: string): void {
         throw new Error(
           `${relative(project, file)} imports undeclared package ${dependency}`,
         );
+    }
+    if (!baseline || baseline.get(file) === source) continue;
+    const identifiers = new Set<string>();
+    const importPaths = new Set<string>();
+    const namedPatterns = [
+      /import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"]/g,
+      /(?:const|let)\s*\{([^}]+)\}\s*=\s*require\(\s*['"]([^'"]+)['"]\s*\)/g,
+    ];
+    for (const pattern of namedPatterns) {
+      for (const match of source.matchAll(pattern)) {
+        const key = `${pattern.source.startsWith("import") ? "esm" : "cjs"}:${match[2]}`;
+        if (importPaths.has(key))
+          throw new Error(
+            `${relative(project, file)} imports ${match[2]} more than once`,
+          );
+        importPaths.add(key);
+        for (const specifier of match[1]!.split(",")) {
+          const local = specifier
+            .trim()
+            .split(/\s+as\s+|\s*:\s*/)
+            .at(-1)!;
+          if (identifiers.has(local))
+            throw new Error(
+              `${relative(project, file)} imports ${local} more than once`,
+            );
+          identifiers.add(local);
+        }
+      }
     }
     if (
       file.endsWith(".js") ||
@@ -376,6 +422,117 @@ function assertStatic(project: string): void {
       }
     }
   }
+}
+
+const generatedComponentTypes = [
+  "controller",
+  "service",
+  "route",
+  "model",
+  "middleware",
+  "schema",
+  "repository",
+  "viewmodel",
+  "view",
+  "spec",
+  "interface",
+  "class",
+  "resource",
+  "test",
+];
+
+function generatorStackMatrix(combos: Combo[]): Combo[] {
+  const seen = new Set<string>();
+  const selected: Combo[] = [];
+  for (const combo of combos) {
+    const key = [combo.arch, combo.lang, combo.cjs, combo.orm].join(":");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const db =
+      combo.orm === "none"
+        ? ""
+        : combo.orm === "mongoose"
+          ? "mongodb"
+          : "sqlite";
+    selected.push({ ...combo, db, validation: "zod", pm: "npm" });
+  }
+  return selected;
+}
+
+async function staticGeneratorRun(stack: Combo, index: number): Promise<void> {
+  const id = `${stack.arch}-${stack.lang}-${stack.cjs ? "cjs" : "esm"}-${stack.orm}`;
+  const project = join(temporary, `components-${index}-${id}`);
+  const started = Date.now();
+  try {
+    await scaffold(project, stack, "npm");
+    if (stack.lang === "ts") {
+      const cache = await cachedNodeModules(project, "npm");
+      installCachedNodeModules(project, cache);
+    }
+    const baseline = new Map(
+      readFiles(project)
+        .filter((file) => /\.(?:ts|js|mjs|cjs)$/.test(file))
+        .map((file) => [file, readFileSync(file, "utf8")]),
+    );
+    for (const type of generatedComponentTypes) {
+      const name = `r6-${type}`;
+      try {
+        await run("node", [dist, "g", type, name], project);
+      } catch (error) {
+        if (type === "interface" && stack.lang === "js") {
+          const message =
+            error instanceof Error ? error.message : String(error);
+          if (message.includes("Interfaces require a TypeScript project"))
+            continue;
+        }
+        throw error;
+      }
+    }
+    assertStatic(project, baseline);
+    if (stack.lang === "ts")
+      await packageManagerCommand("npm", ["run", "typecheck"], project);
+    results.push({
+      pm: "npm",
+      id: `generator-${id}`,
+      status: "STATIC",
+      details: `${generatedComponentTypes.length} component types checked`,
+      seconds: Math.round((Date.now() - started) / 1000),
+    });
+  } catch (error) {
+    results.push({
+      pm: "npm",
+      id: `generator-${id}`,
+      status: "FAIL",
+      details:
+        error instanceof Error
+          ? error.message.replaceAll("\n", " ")
+          : String(error),
+      seconds: Math.round((Date.now() - started) / 1000),
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+    const latest = results.at(-1)!;
+    process.stdout.write(
+      `\r[${results.length}] ${latest.status} generator:${latest.id} (${latest.seconds}s)`,
+    );
+    if (latest.status === "FAIL") console.error(latest.details);
+  }
+}
+
+async function staticGeneratorMatrix(combos: Combo[]): Promise<void> {
+  const stacks = generatorStackMatrix(combos);
+  await pool(stacks, 4, staticGeneratorRun);
+  process.stdout.write("\n");
+}
+
+function fastStaticSubset(combos: Combo[]): Combo[] {
+  const seen = new Set<string>();
+  return combos.filter((combo) => {
+    const key = `${combo.arch}:${combo.orm}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 function sourceHash(project: string): string {
@@ -972,6 +1129,8 @@ export async function runE2e(
       readdirSync(packDir).find((file) => file.endsWith(".tgz"))!,
     );
     void tarball;
+    const staticStart = Date.now();
+    await staticGeneratorMatrix(combos);
     const fastRuntime = combos.slice(0, Math.min(6, combos.length));
     const mongooseCjs = combos.find(
       (combo) => combo.orm === "mongoose" && combo.lang === "js" && combo.cjs,
@@ -986,8 +1145,9 @@ export async function runE2e(
         ]
       : uniqueRuntime(combos);
     const runtimeKeys = new Set(runtime.map((combo) => combo.id));
-    const staticOnly = combos.filter((combo) => !runtimeKeys.has(combo.id));
-    const staticStart = Date.now();
+    const staticOnly = (
+      options.fast ? fastStaticSubset(combos) : combos
+    ).filter((combo) => !runtimeKeys.has(combo.id));
     await pool(staticOnly, 4, async (combo, index) =>
       staticRun(combo, combo.pm, index, options.full),
     );
@@ -1047,6 +1207,6 @@ function writeReport(
     .join("\n");
   writeFileSync(
     join(cliDir, "E2E-REPORT.md"),
-    `# CLI e2e verification\n\n${passed}/${rows.length} rows passed static or dynamic verification. Mode: ${timings.mode}. Static phase: ${timings.staticSeconds}s; dynamic phase: ${timings.runtimeSeconds}s; total: ${timings.totalSeconds}s.\n\nTiming comparison: the previous sequential full run took 2h36m (coordinator measurement); the optimized --fast run completed in 126s on 2026-12-06. This full run records its own elapsed time above.\n\nDynamic rows installed dependencies from a shared cache, tested the HTTP server, verified POST/GET persistence across restart, generated components, and ran generated tests. Static rows checked bare imports, local source syntax, generated file width, ORM config paths, and TypeScript typechecking for each unique TS source hash.\n\n| Package manager | Stack combo | Result | Seconds | Details |\n| --- | --- | --- | ---: | --- |\n${body}\n`,
+    `# CLI e2e verification\n\n${passed}/${rows.length} rows passed static or dynamic verification. Mode: ${timings.mode}. Static phase: ${timings.staticSeconds}s; dynamic phase: ${timings.runtimeSeconds}s; total: ${timings.totalSeconds}s.\n\nThe generator matrix scaffolds each valid architecture, language/module, and ORM stack, generates every component type, validates imports and syntax, and typechecks TypeScript stacks from a shared dependency cache. The full runtime matrix installs packages, builds, starts servers, checks health and CRUD persistence across restart, and runs generated tests.\n\n| Package manager | Stack combo | Result | Seconds | Details |\n| --- | --- | --- | ---: | --- |\n${body}\n`,
   );
 }

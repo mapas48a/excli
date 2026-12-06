@@ -91,3 +91,24 @@ test("R5-2/R5-6: JavaScript guidance omits interfaces and SDD suggests a new spe
   ])
     expect(files.get(path)).toContain("g spec <new-name>");
 });
+test("R6-4: generated guidance runs test scripts and creates a new resource name", () => {
+  for (const pm of ["npm", "pnpm", "bun"]) {
+    const body = agentFiles(
+      ["agents-md"],
+      "layered",
+      "js",
+      "prisma",
+      "zod",
+      pm,
+    ).get("AGENTS.md")!;
+    const runner =
+      pm === "npm"
+        ? "npx excli"
+        : pm === "pnpm"
+          ? "pnpm dlx excli"
+          : "bunx excli";
+    expect(body).toContain(`${pm} run test`);
+    expect(body).toContain(`${runner} g resource posts`);
+    expect(body).not.toContain("g resource users");
+  }
+});

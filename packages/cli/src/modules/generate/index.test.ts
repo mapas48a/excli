@@ -426,7 +426,7 @@ test("AC-generate-10: resource uses configured ORM and validation schema", async
     await generateComponent("resource", "posts", d, options);
     await generateComponent("test", "posts", d, { ...options, force: true });
     const repository = readFileSync(
-      join(root, "src/infrastructure/repositories/posts/posts.repository.ts"),
+      join(root, "src/infrastructure/repositories/posts.repository.ts"),
       "utf8",
     );
     expect(repository).toContain("prisma.post");
@@ -434,13 +434,13 @@ test("AC-generate-10: resource uses configured ORM and validation schema", async
     assertLocalImportsExist(root);
     expect(
       readFileSync(
-        join(root, "src/interfaces/http/controllers/posts/posts.controller.ts"),
+        join(root, "src/interfaces/http/controllers/posts.controller.ts"),
         "utf8",
       ),
-    ).toContain("from '../../schemas/posts/posts.schema.js'");
+    ).toContain("from '../routes/post.schema.js'");
     expect(
       readFileSync(
-        join(root, "src/interfaces/http/routes/posts/posts.routes.ts"),
+        join(root, "src/interfaces/http/routes/posts.routes.ts"),
         "utf8",
       ),
     ).toContain("postsRouter");
@@ -625,7 +625,7 @@ test("AC-R4-drizzle-generated-component-tests-close-database-pools", async () =>
       join(root, "src/test/items.test.ts"),
       "utf8",
     );
-    expect(generated).toContain("await closeDatabase();");
+    expect(generated).toContain("await dbModule.closeDatabase();");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -669,6 +669,220 @@ test("AC-R4-mongo-memory-server-bounds-wiredtiger-cache", async () => {
     expect(
       readFileSync(join(root, "src/test/users.test.ts"), "utf8"),
     ).toContain("'--wiredTigerCacheSizeGB'");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("R6-1: layered resource users refuses without changing app wiring", async () => {
+  const root = mkdtempSync(join(tmpdir(), "excli-layered-users-refuse-"));
+  try {
+    for (const [lang, module, cjs] of [
+      ["ts", "esm", false],
+      ["js", "esm", false],
+      ["js", "cjs", true],
+    ] as const) {
+      const projectRoot = join(root, `${lang}-${module}`);
+      await scaffold(projectRoot, {
+        lang,
+        arch: "layered",
+        orm: "drizzle",
+        db: "sqlite",
+        validation: "zod",
+        pm: "npm",
+        agents: ["none"],
+        cjs,
+        force: false,
+        dryRun: false,
+        install: false,
+        git: false,
+      });
+      const appPath = join(projectRoot, `src/app.${lang}`);
+      const appBefore = readFileSync(appPath, "utf8");
+      const detection = {
+        root: projectRoot,
+        hasPackage: true,
+        isExpress: true,
+        lang,
+        module,
+        arch: "layered",
+        orm: "drizzle",
+        validation: "zod",
+        pm: "npm" as const,
+        sourceRoot: "src",
+        entry: `src/index.${lang}`,
+        db: "sqlite",
+      };
+      await expect(
+        generateComponent("resource", "users", detection, options),
+      ).rejects.toThrow("Refusing to overwrite");
+      expect(readFileSync(appPath, "utf8")).toBe(appBefore);
+      expect(
+        readdirSync(join(projectRoot, "src/interfaces/http/routes")),
+      ).toEqual([`user.schema.${lang}`, `users.routes.${lang}`].sort());
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("R6-1: layered nested resources follow the scaffold layer layout", async () => {
+  const root = mkdtempSync(join(tmpdir(), "excli-layered-resource-layout-"));
+  try {
+    await scaffold(root, {
+      lang: "js",
+      arch: "layered",
+      orm: "none",
+      db: "",
+      validation: "zod",
+      pm: "npm",
+      agents: ["none"],
+      cjs: false,
+      force: false,
+      dryRun: false,
+      install: false,
+      git: false,
+    });
+    const detection = {
+      root,
+      hasPackage: true,
+      isExpress: true,
+      lang: "js" as const,
+      module: "esm" as const,
+      arch: "layered",
+      orm: "none",
+      validation: "zod",
+      pm: "npm" as const,
+      sourceRoot: "src",
+      entry: "src/index.js",
+      db: "",
+    };
+    const result = await generateComponent(
+      "resource",
+      "billing/invoices",
+      detection,
+      options,
+    );
+    expect(result.files).toContain(
+      `Created ${join(root, "src/interfaces/http/routes/billing/invoices.routes.js")}`,
+    );
+    expect(
+      existsSync(
+        join(root, "src/interfaces/http/routes/invoices/invoices.routes.js"),
+      ),
+    ).toBe(false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("R6-2: single service generation plans its selected ORM artifact", async () => {
+  const root = mkdtempSync(join(tmpdir(), "excli-orm-service-plan-"));
+  try {
+    await scaffold(root, {
+      lang: "ts",
+      arch: "mvc",
+      orm: "drizzle",
+      db: "sqlite",
+      validation: "zod",
+      pm: "npm",
+      agents: ["none"],
+      cjs: false,
+      force: false,
+      dryRun: false,
+      install: false,
+      git: false,
+    });
+    await generateComponent(
+      "service",
+      "posts",
+      {
+        root,
+        hasPackage: true,
+        isExpress: true,
+        lang: "ts",
+        module: "esm",
+        arch: "mvc",
+        orm: "drizzle",
+        validation: "zod",
+        pm: "npm",
+        sourceRoot: "src",
+        entry: "src/index.ts",
+        db: "sqlite",
+      },
+      options,
+    );
+    expect(readFileSync(join(root, "src/db/schema.ts"), "utf8")).toContain(
+      "export const posts",
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("R6-2: repeated TypeORM component plans keep every entity registered", async () => {
+  const root = mkdtempSync(join(tmpdir(), "excli-typeorm-components-"));
+  try {
+    await scaffold(root, {
+      lang: "ts",
+      arch: "mvc",
+      orm: "typeorm",
+      db: "sqlite",
+      validation: "zod",
+      pm: "npm",
+      agents: ["none"],
+      cjs: false,
+      force: false,
+      dryRun: false,
+      install: false,
+      git: false,
+    });
+    const detection = {
+      root,
+      hasPackage: true,
+      isExpress: true,
+      lang: "ts" as const,
+      module: "esm" as const,
+      arch: "mvc",
+      orm: "typeorm",
+      validation: "zod",
+      pm: "npm" as const,
+      sourceRoot: "src",
+      entry: "src/index.ts",
+      db: "sqlite",
+    };
+    for (const type of [
+      "service",
+      "controller",
+      "route",
+      "model",
+      "middleware",
+      "schema",
+      "repository",
+      "viewmodel",
+      "view",
+      "resource",
+      "test",
+    ])
+      await generateComponent(type, `r6-${type}`, detection, options);
+    const source = readFileSync(
+      join(root, "src/infrastructure/db/data-source.ts"),
+      "utf8",
+    );
+    expect(source).not.toContain(",,");
+    expect(source).not.toMatch(/entities:\s*\[[^\]]*,\s*,/);
+    for (const type of [
+      "Service",
+      "Controller",
+      "Route",
+      "Model",
+      "Schema",
+      "Repository",
+      "Viewmodel",
+      "View",
+      "Resource",
+    ])
+      expect(source).toContain(`R6${type}Entity`);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

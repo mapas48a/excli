@@ -1,6 +1,16 @@
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  rmdirSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, normalize, relative, resolve, sep } from "node:path";
-import { atomicWrite } from "../../shared/fs.js";
+import { randomUUID } from "node:crypto";
 import { formatGeneratedFile } from "../../shared/format.js";
 import { camel, kebab, pascal } from "../../shared/naming.js";
 import type { Detection } from "../detect/index.js";
@@ -21,6 +31,12 @@ export type GenerateOptions = {
   path?: string;
 };
 export type GenerateResult = { files: string[]; hints: string[] };
+export type GenerationPlan = {
+  files: Map<string, string>;
+  anchoredEdits: Set<string>;
+  ormArtifacts: Set<string>;
+  hints: string[];
+};
 const validTypes = [
   "controller",
   "service",
@@ -96,35 +112,39 @@ export function componentPath(
   if (type === "spec")
     return join("specs", `${parts.join("-") || stem}.spec.md`);
   if (type === "schema") {
-    const folder =
-      arch === "sdd"
-        ? "modules"
-        : arch === "layered"
-          ? "interfaces/http/schemas"
-          : "schemas";
+    if (arch === "layered") {
+      const schemaStem = stem.replace(/s$/i, "") || stem;
+      return join(
+        sourceRoot,
+        "interfaces/http/routes",
+        ...parts.slice(0, -1),
+        `${schemaStem}.schema.${lang}`,
+      );
+    }
+    const folder = arch === "sdd" ? "modules" : "schemas";
     return join(sourceRoot, folder, ...parts, `${stem}.schema.${lang}`);
+  }
+  if (arch === "layered") {
+    const layerFolder: Record<string, string> = {
+      controller: "interfaces/http/controllers",
+      route: "interfaces/http/routes",
+      model: "domain/models",
+      service: "application/use-cases",
+      repository: "infrastructure/repositories",
+      viewmodel: "application/viewmodels",
+      view: "interfaces/http/views",
+      middleware: "interfaces/http/middlewares",
+    };
+    const suffix = type === "route" ? "routes" : type;
+    return join(
+      sourceRoot,
+      layerFolder[type] || "interfaces/http",
+      ...parts.slice(0, -1),
+      `${stem}.${suffix}.${lang}`,
+    );
   }
   let layerFolder: string;
   if (arch === "sdd") layerFolder = "modules";
-  else if (arch === "layered")
-    layerFolder =
-      type === "controller"
-        ? "interfaces/http/controllers"
-        : type === "route"
-          ? "interfaces/http/routes"
-          : type === "model"
-            ? "domain/models"
-            : type === "service"
-              ? "application/use-cases"
-              : type === "repository"
-                ? "infrastructure/repositories"
-                : type === "viewmodel"
-                  ? "application/viewmodels"
-                  : type === "view"
-                    ? "interfaces/http/views"
-                    : type === "middleware"
-                      ? "interfaces/http/middlewares"
-                      : folders[type] || "interfaces/http";
   else layerFolder = folders[type] || "components";
   const suffix = type === "route" ? "routes" : type;
   return join(sourceRoot, layerFolder, ...parts, `${stem}.${suffix}.${lang}`);
@@ -141,10 +161,11 @@ function sourceFilePath(d: Detection, name: string, type: string): string {
   return join(d.root, componentPath(d.arch, type, name, d.sourceRoot, d.lang));
 }
 function databasePath(d: Detection, ...parts: string[]): string {
+  const infra = d.arch === "layered" || d.orm === "typeorm";
   return join(
     d.root,
     d.sourceRoot,
-    ...(d.arch === "layered" ? ["infrastructure", "db"] : ["db"]),
+    ...(infra ? ["infrastructure", "db"] : ["db"]),
     ...parts,
   );
 }
@@ -187,21 +208,22 @@ function exportFunctions(d: Detection, code: string, names: string[]): string {
 }
 function schemaBody(name: string, d: Detection): string {
   const stem = safePascal(name.split("/").at(-1) || name),
-    input = `${stem}Input`;
+    input = `${stem}Input`,
+    schemaName = `${safeCamel(stem)}Schema`;
   if (d.validation === "zod")
     return isCjs(d)
-      ? `const {z}=require('zod');const schema=z.object({name:z.string().min(1)});function parse${stem}(input){return schema.parse(input);}module.exports={schema,parse${stem}};\n`
-      : `import {z} from 'zod';\nexport const schema=z.object({name:z.string().min(1)});\nexport function parse${stem}(input${d.lang === "ts" ? ":unknown" : ""}){return schema.parse(input);}\n`;
+      ? `const {z}=require('zod');const ${schemaName}=z.object({name:z.string().min(1)});function parse${stem}(input){return ${schemaName}.parse(input);}module.exports={${schemaName},parse${stem}};\n`
+      : `import {z} from 'zod';\nexport const ${schemaName}=z.object({name:z.string().min(1)});\nexport function parse${stem}(input${d.lang === "ts" ? ":unknown" : ""}){return ${schemaName}.parse(input);}\n`;
   if (d.validation === "valibot")
     return isCjs(d)
-      ? `const v=require('valibot');const schema=v.object({name:v.pipe(v.string(),v.minLength(1))});function parse${stem}(input){return v.parse(schema,input);}module.exports={schema,parse${stem}};\n`
-      : `import * as v from 'valibot';\nexport const schema=v.object({name:v.pipe(v.string(),v.minLength(1))});\nexport function parse${stem}(input${d.lang === "ts" ? ":unknown" : ""}){return v.parse(schema,input);}\n`;
+      ? `const v=require('valibot');const ${schemaName}=v.object({name:v.pipe(v.string(),v.minLength(1))});function parse${stem}(input){return v.parse(${schemaName},input);}module.exports={${schemaName},parse${stem}};\n`
+      : `import * as v from 'valibot';\nexport const ${schemaName}=v.object({name:v.pipe(v.string(),v.minLength(1))});\nexport function parse${stem}(input${d.lang === "ts" ? ":unknown" : ""}){return v.parse(${schemaName},input);}\n`;
   if (d.validation === "joi")
     return isCjs(d)
-      ? `const Joi=require('joi');const schema=Joi.object({name:Joi.string().required()}).unknown(true);function parse${stem}(input){const result=schema.validate(input);if(result.error)throw result.error;return result.value;}module.exports={schema,parse${stem}};\n`
-      : `import Joi from 'joi';\nexport const schema=Joi.object({name:Joi.string().required()}).unknown(true);\nexport function parse${stem}(input${d.lang === "ts" ? ":unknown" : ""}){const result=schema.validate(input);if(result.error)throw result.error;return result.value;}\n`;
+      ? `const Joi=require('joi');const ${schemaName}=Joi.object({name:Joi.string().required()}).unknown(true);function parse${stem}(input){const result=${schemaName}.validate(input);if(result.error)throw result.error;return result.value;}module.exports={${schemaName},parse${stem}};\n`
+      : `import Joi from 'joi';\nexport const ${schemaName}=Joi.object({name:Joi.string().required()}).unknown(true);\nexport function parse${stem}(input${d.lang === "ts" ? ":unknown" : ""}){const result=${schemaName}.validate(input);if(result.error)throw result.error;return result.value;}\n`;
   if (d.validation === "class-validator")
-    return `import 'reflect-metadata';\nimport {IsString,validateOrReject} from 'class-validator';\nclass ${input}{@IsString() name!${d.lang === "ts" ? ":string" : ""};}\nexport const schema=${input};\nexport async function parse${stem}(input:unknown){const value=Object.assign(new ${input}(),input);await validateOrReject(value);return value;}\n`;
+    return `import 'reflect-metadata';\nimport {IsString,validateOrReject} from 'class-validator';\nclass ${input}{@IsString() name!${d.lang === "ts" ? ":string" : ""};}\nexport const ${schemaName}=${input};\nexport async function parse${stem}(input:unknown){const value=Object.assign(new ${input}(),input);await validateOrReject(value);return value;}\n`;
   return isCjs(d)
     ? `function parse${stem}(input){return input;}module.exports={parse${stem}};\n`
     : d.lang === "ts"
@@ -253,16 +275,9 @@ function repositoryBody(name: string, d: Detection): string {
   }
   if (d.orm === "typeorm") {
     const from = sourceFilePath(d, resource, "repository"),
-      source = importPath(
-        from,
-        join(d.root, "src", "infrastructure", "db", "data-source.ts"),
-        d,
-      ),
-      entity = importPath(
-        from,
-        join(d.root, "src", "infrastructure", "db", `${kebab(noun)}.entity.ts`),
-        d,
-      );
+      database = join(d.root, "src", "infrastructure", "db"),
+      source = importPath(from, join(database, "data-source.ts"), d),
+      entity = importPath(from, join(database, `${kebab(noun)}.entity.ts`), d);
     return `import {dataSource} from '${source}';\nimport {${noun}Entity} from '${entity}';\n${type}export async function list${stem}()${typeReturn}{const rows=await dataSource.getRepository(${noun}Entity).find();return rows.map(row=>({id:String(row.id),name:row.name})) as ${d.lang === "ts" ? `${typeName}[]` : "any[]"};}\nexport async function create${noun}(name${d.lang === "ts" ? ":string" : ""}){const row=await dataSource.getRepository(${noun}Entity).save({name});return {id:String(row.id),name:row.name};}\n`;
   }
   if (d.orm === "mongoose") {
@@ -438,6 +453,12 @@ function httpTestBody(
           `${d.orm === "mongoose" ? "connection" : "client"}.${d.lang}`,
         );
   const dbSpec = importPath(testFile, dbFile, d),
+    dbLoad =
+      d.orm === "none"
+        ? ""
+        : cjs
+          ? `const dbModule=require('${dbSpec}');`
+          : `const dbModule=await import('${dbSpec}');`,
     appLoad = cjs
       ? `const {app}=require('${appSpec}');`
       : `const {app}=await import('${appSpec}');`;
@@ -451,30 +472,21 @@ function httpTestBody(
       d.orm === "mongoose"
         ? `const {MongoMemoryServer}=await import('mongodb-memory-server');mongo=await MongoMemoryServer.create({instance:{args:['--wiredTigerCacheSizeGB','0.25']}});process.env.DATABASE_URL=mongo.getUri('excli');`
         : ``,
-    init =
-      d.orm === "none"
-        ? ""
-        : cjs
-          ? `const {initializeDatabase}=require('${dbSpec}');await initializeDatabase();`
-          : `const {initializeDatabase}=await import('${dbSpec}');await initializeDatabase();`;
+    init = d.orm === "none" ? "" : "await dbModule.initializeDatabase();";
   const cleanup =
     d.orm === "prisma"
-      ? cjs
-        ? `const {prisma}=require('${dbSpec}');await prisma.$disconnect();`
-        : `const {prisma}=await import('${dbSpec}');await prisma.$disconnect();`
+      ? "await dbModule.prisma.$disconnect();"
       : d.orm === "drizzle"
-        ? cjs
-          ? `const {closeDatabase}=require('${dbSpec}');await closeDatabase();`
-          : `const {closeDatabase}=await import('${dbSpec}');await closeDatabase();`
+        ? "await dbModule.closeDatabase();"
         : d.orm === "typeorm"
-          ? `const {dataSource}=await import('${dbSpec}');if(dataSource.isInitialized)await dataSource.destroy();`
+          ? "if(dbModule.dataSource.isInitialized)await dbModule.dataSource.destroy();"
           : d.orm === "mongoose"
             ? `await (await import('mongoose')).default.disconnect();if(mongo)await mongo.stop();`
             : "";
   const serverType = d.lang === "ts" ? ":Server|undefined" : "",
     closeServer = `await new Promise${d.lang === "ts" ? "<void>" : ""}((resolve,reject)=>server${d.lang === "ts" ? "!" : ""}.close(${d.lang === "ts" ? "(error?:Error)=>" : "error=>"}error?reject(error):resolve()))`;
   if (!routeAvailable)
-    return `${base}test('AC-${kebab(name)}-01: generated health check',async()=>{${d.orm === "mongoose" ? "let mongo;" : ""}let server${serverType};try{${testSetup}${mongoSetup}${appLoad}${init}server=app.listen(0);await new Promise${d.lang === "ts" ? "<void>" : ""}(resolve=>server${d.lang === "ts" ? "!" : ""}.once('listening',resolve));const address=server${d.lang === "ts" ? "!" : ""}.address();if(!address||typeof address==='string')throw new Error('server did not bind');const response=await fetch('http://127.0.0.1:'+address.port+'/health');assert.equal(response.status,200);}finally{if(server)${closeServer};${cleanup}}});\n`;
+    return `${base}test('AC-${kebab(name)}-01: generated health check',async()=>{${d.orm === "mongoose" ? "let mongo;" : ""}let server${serverType};try{${testSetup}${mongoSetup}${appLoad}${dbLoad}${init}server=app.listen(0);await new Promise${d.lang === "ts" ? "<void>" : ""}(resolve=>server${d.lang === "ts" ? "!" : ""}.once('listening',resolve));const address=server${d.lang === "ts" ? "!" : ""}.address();if(!address||typeof address==='string')throw new Error('server did not bind');const response=await fetch('http://127.0.0.1:'+address.port+'/health');assert.equal(response.status,200);}finally{if(server)${closeServer};${cleanup}}});\n`;
   const urlPath = name
     .split("/")
     .map((part) => encodeURIComponent(kebab(part)))
@@ -483,7 +495,7 @@ function httpTestBody(
     d.validation === "none"
       ? ""
       : `const invalid=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:'{}'});assert.equal(invalid.status,400);`;
-  return `${base}test('AC-${kebab(name)}-01: ${stem} endpoint persists records through HTTP',async()=>{${d.orm === "mongoose" ? "let mongo;" : ""}let server${serverType};try{${testSetup}${mongoSetup}${appLoad}${init}server=app.listen(0);await new Promise${d.lang === "ts" ? "<void>" : ""}(resolve=>server${d.lang === "ts" ? "!" : ""}.once('listening',resolve));const address=server${d.lang === "ts" ? "!" : ""}.address();if(!address||typeof address==='string')throw new Error('server did not bind');const url='http://127.0.0.1:'+address.port+'/${urlPath}';${invalid}const createdResponse=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:'Generated test record'})});assert.equal(createdResponse.status,201);const created=await createdResponse.json()${d.lang === "ts" ? " as {id:string|number;name:string}" : ""};assert.ok(created.id);assert.equal(created.name,'Generated test record');const rows=await(await fetch(url)).json()${d.lang === "ts" ? " as Array<{id:string|number}>" : ""};assert.ok(rows.some(user=>String(user.id)===String(created.id)));}finally{if(server)${closeServer};${cleanup}}});\n`;
+  return `${base}test('AC-${kebab(name)}-01: ${stem} endpoint persists records through HTTP',async()=>{${d.orm === "mongoose" ? "let mongo;" : ""}let server${serverType};try{${testSetup}${mongoSetup}${appLoad}${dbLoad}${init}server=app.listen(0);await new Promise${d.lang === "ts" ? "<void>" : ""}(resolve=>server${d.lang === "ts" ? "!" : ""}.once('listening',resolve));const address=server${d.lang === "ts" ? "!" : ""}.address();if(!address||typeof address==='string')throw new Error('server did not bind');const url='http://127.0.0.1:'+address.port+'/${urlPath}';${invalid}const createdResponse=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:'Generated test record'})});assert.equal(createdResponse.status,201);const created=await createdResponse.json()${d.lang === "ts" ? " as {id:string|number;name:string}" : ""};assert.ok(created.id);assert.equal(created.name,'Generated test record');const rows=await(await fetch(url)).json()${d.lang === "ts" ? " as Array<{id:string|number}>" : ""};assert.ok(rows.some(user=>String(user.id)===String(created.id)));}finally{if(server)${closeServer};${cleanup}}});\n`;
 }
 function resourceTypes(arch: string): string[] {
   const types =
@@ -560,20 +572,9 @@ function ormResourceArtifacts(name: string, d: Detection): Map<string, string> {
       }
     }
   } else if (d.orm === "typeorm") {
-    const entityPath = join(
-        d.root,
-        "src",
-        "infrastructure",
-        "db",
-        `${kebab(noun)}.entity.ts`,
-      ),
-      sourcePath = join(
-        d.root,
-        "src",
-        "infrastructure",
-        "db",
-        "data-source.ts",
-      );
+    const database = join(d.root, "src", "infrastructure", "db"),
+      entityPath = join(database, `${kebab(noun)}.entity.ts`),
+      sourcePath = join(database, "data-source.ts");
     files.set(
       entityPath,
       `import {Column,Entity,PrimaryGeneratedColumn} from 'typeorm';\n@Entity() export class ${noun}Entity{@PrimaryGeneratedColumn() id!:number;@Column('text') name!:string;}\n`,
@@ -582,9 +583,16 @@ function ormResourceArtifacts(name: string, d: Detection): Map<string, string> {
       let source = readFileSync(sourcePath, "utf8");
       if (!source.includes(`${noun}Entity`)) {
         source = source.replace(
-          /entities:\s*\[([^\]]*)\]/,
-          (_match, entities: string) =>
-            `entities:[${entities.trim()},${noun}Entity]`,
+          /entities:\s*\[([\s\S]*?)\]/,
+          (_match, entities: string) => {
+            const registered = entities
+              .split(",")
+              .map((entity) => entity.trim())
+              .filter(Boolean);
+            if (!registered.includes(`${noun}Entity`))
+              registered.push(`${noun}Entity`);
+            return `entities: [${registered.join(", ")}]`;
+          },
         );
         source = `import {${noun}Entity} from './${kebab(noun)}.entity.js';\n${source}`;
         files.set(sourcePath, source);
@@ -605,12 +613,225 @@ function ormResourceArtifacts(name: string, d: Detection): Map<string, string> {
   return files;
 }
 
+type ParsedImport = {
+  source: string;
+  imported: string;
+  local: string;
+};
+
+function parsedImports(source: string): ParsedImport[] {
+  const imports: ParsedImport[] = [];
+  const patterns = [
+    /import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"]/g,
+    /(?:const|let)\s*\{([^}]+)\}\s*=\s*require\(\s*['"]([^'"]+)['"]\s*\)/g,
+  ];
+  for (const pattern of patterns) {
+    for (const match of source.matchAll(pattern)) {
+      for (const raw of match[1]!.split(",")) {
+        const [importedPart, aliasPart] = raw.trim().split(/\s+as\s+|\s*:\s*/);
+        if (!importedPart) continue;
+        imports.push({
+          source: match[2]!,
+          imported: importedPart.trim(),
+          local: (aliasPart || importedPart).trim(),
+        });
+      }
+    }
+  }
+  return imports;
+}
+
+function exportedNames(source: string): Set<string> {
+  const names = new Set<string>();
+  for (const match of source.matchAll(
+    /\bexport\s+(?:async\s+)?(?:const|let|var|function|class|type|interface|enum)\s+([\p{ID_Start}_$][\p{ID_Continue}$]*)/gu,
+  ))
+    names.add(match[1]!);
+  for (const match of source.matchAll(/\bexport\s*\{([^}]+)\}/g))
+    for (const name of match[1]!.split(","))
+      names.add(name.trim().split(/\s+as\s+/)[0]!);
+  for (const match of source.matchAll(/module\.exports\s*=\s*\{([^}]+)\}/g))
+    for (const name of match[1]!.split(","))
+      names.add(name.trim().split(/\s*:\s*/)[0]!);
+  for (const match of source.matchAll(
+    /(?:module\.)?exports\.([\p{ID_Start}_$][\p{ID_Continue}$]*)\s*=/gu,
+  ))
+    names.add(match[1]!);
+  return names;
+}
+
+function isFile(path: string): boolean {
+  try {
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+
+function localImportTarget(
+  from: string,
+  specifier: string,
+  files: Map<string, string>,
+): string | undefined {
+  const target = resolve(dirname(from), specifier);
+  const candidates = [
+    target,
+    `${target}.ts`,
+    `${target}.js`,
+    `${target}.mjs`,
+    `${target}.cjs`,
+    target.replace(/\.m?js$/i, ".ts"),
+    target.replace(/\.ts$/i, ".js"),
+    join(target, "index.ts"),
+    join(target, "index.js"),
+  ];
+  return candidates.find(
+    (candidate) => files.has(candidate) || isFile(candidate),
+  );
+}
+
+function validatePlan(
+  files: Map<string, string>,
+  _anchoredEdits: Set<string>,
+  d: Detection,
+): void {
+  for (const [path, content] of files) {
+    const source = content;
+    const bindings = parsedImports(source);
+    const seen = new Set<string>();
+    for (const binding of bindings) {
+      if (seen.has(binding.local))
+        throw new Error(
+          `Duplicate imported identifier ${binding.local} in ${relative(d.root, path)}`,
+        );
+      seen.add(binding.local);
+    }
+    const imports = source.matchAll(
+      /(?:from\s*|import\s*\(\s*|require\(\s*)['"](\.{1,2}\/[^'"]+)['"]/g,
+    );
+    for (const match of imports) {
+      const target = localImportTarget(path, match[1]!, files);
+      if (!target)
+        throw new Error(
+          `Planned import does not resolve: ${relative(d.root, path)} -> ${match[1]}`,
+        );
+    }
+    for (const binding of bindings) {
+      if (!binding.source.startsWith("./") && !binding.source.startsWith("../"))
+        continue;
+      const target = localImportTarget(path, binding.source, files);
+      if (!target) continue;
+      const targetContent = files.get(target) ?? readFileSync(target, "utf8");
+      if (!exportedNames(targetContent).has(binding.imported))
+        throw new Error(
+          `Planned import ${binding.imported} is not exported by ${relative(d.root, target)}`,
+        );
+    }
+  }
+}
+
+function createdDirectories(path: string): string[] {
+  const missing: string[] = [];
+  let current = dirname(path);
+  while (!existsSync(current)) {
+    missing.push(current);
+    const parent = dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  return missing.reverse();
+}
+
+function applyGenerationPlan(
+  plan: GenerationPlan,
+  options: GenerateOptions,
+  d: Detection,
+): string[] {
+  const outputs = [...plan.files.entries()].map(([path, content]) => {
+    const exists = existsSync(path);
+    if (exists && !plan.anchoredEdits.has(path) && !options.force)
+      throw new Error(
+        `Refusing to overwrite ${relative(d.root, path).split(sep).join("/")}; use --force`,
+      );
+    return {
+      path,
+      content,
+      exists,
+      unchanged: exists && readFileSync(path, "utf8") === content,
+      temporary: `${path}.excli-${randomUUID()}.tmp`,
+      backup: `${path}.excli-${randomUUID()}.bak`,
+      movedOriginal: false,
+      installed: false,
+    };
+  });
+  const results = outputs.map(
+    ({ path, exists, unchanged }) =>
+      `${options.dryRun ? "Would write" : unchanged ? "Unchanged" : exists ? "Updated" : "Created"} ${path}`,
+  );
+  if (options.dryRun) return results;
+  const createdDirs = new Set<string>();
+  try {
+    for (const output of outputs) {
+      if (output.unchanged) continue;
+      for (const dir of createdDirectories(output.path)) createdDirs.add(dir);
+      mkdirSync(dirname(output.path), { recursive: true });
+      writeFileSync(output.temporary, output.content);
+    }
+    for (const output of outputs) {
+      if (output.unchanged) continue;
+      if (existsSync(output.path)) {
+        renameSync(output.path, output.backup);
+        output.movedOriginal = true;
+      }
+      renameSync(output.temporary, output.path);
+      output.installed = true;
+    }
+  } catch (error) {
+    for (const output of [...outputs].reverse()) {
+      try {
+        if (output.installed && existsSync(output.path))
+          unlinkSync(output.path);
+        if (output.movedOriginal && existsSync(output.backup))
+          renameSync(output.backup, output.path);
+        if (existsSync(output.temporary)) unlinkSync(output.temporary);
+      } catch {
+        // Preserve the original write error while attempting every rollback.
+      }
+    }
+    for (const dir of [...createdDirs].reverse()) {
+      try {
+        rmdirSync(dir);
+      } catch {
+        // Non-empty directories are retained only if rollback could not clear them.
+      }
+    }
+    throw error;
+  }
+  for (const output of outputs) {
+    if (output.movedOriginal && existsSync(output.backup))
+      unlinkSync(output.backup);
+    const marker = join(dirname(output.path), ".gitkeep");
+    if (existsSync(marker)) rmSync(marker);
+  }
+  return results;
+}
+
 export async function generateComponent(
   type: string,
   name: string,
   d: Detection,
   options: GenerateOptions,
 ): Promise<GenerateResult> {
+  const plan = await planGeneration(type, name, d, options);
+  return { files: applyGenerationPlan(plan, options, d), hints: plan.hints };
+}
+
+export async function planGeneration(
+  type: string,
+  name: string,
+  d: Detection,
+  options: GenerateOptions,
+): Promise<GenerationPlan> {
   if (!validTypes.includes(type))
     throw new Error(`Unsupported component type: ${type}`);
   if (d.hasPackage === false)
@@ -635,12 +856,24 @@ export async function generateComponent(
     dependencies = type === "resource" ? [] : dependencyTypes(type, d.arch),
     types = [...dependencies, ...primaryTypes];
   const plan = new Map<string, string>(),
-    safeUpdates = new Set<string>(),
+    anchoredEdits = new Set<string>(),
+    ormArtifacts = new Set<string>(),
     hints: string[] = [];
-  if (type === "resource" && d.orm !== "none")
+  const componentNeedsOrmArtifact = [
+    "controller",
+    "service",
+    "route",
+    "repository",
+    "viewmodel",
+    "view",
+    "model",
+    "schema",
+  ].includes(type);
+  if (d.orm !== "none" && (type === "resource" || componentNeedsOrmArtifact))
     for (const [path, content] of ormResourceArtifacts(normalized, d)) {
       plan.set(path, content);
-      safeUpdates.add(path);
+      anchoredEdits.add(path);
+      ormArtifacts.add(path);
     }
   for (const currentType of types) {
     const defaultFile = componentPath(
@@ -729,7 +962,7 @@ export async function generateComponent(
             moduleKind(d),
           ),
         );
-      safeUpdates.add(barrel);
+      anchoredEdits.add(barrel);
     }
     if (currentType === "route") {
       const app = join(d.root, d.sourceRoot, `app.${ext}`);
@@ -756,7 +989,7 @@ export async function generateComponent(
         );
         if (updated) {
           plan.set(app, updated);
-          safeUpdates.add(app);
+          anchoredEdits.add(app);
         } else
           hints.push(
             `Could not auto-mount route: ${relative(d.root, app).split(sep).join("/")} has no // excli:routes marker.`,
@@ -809,27 +1042,18 @@ export async function generateComponent(
         moduleKind(d),
       ),
     );
-    safeUpdates.add(entryPath);
+    anchoredEdits.add(entryPath);
   }
   for (const [path, content] of plan) {
-    if (existsSync(path) && !safeUpdates.has(path) && !options.force)
+    if (existsSync(path) && !anchoredEdits.has(path) && !options.force)
       throw new Error(
         `Refusing to overwrite ${relative(d.root, path).split(sep).join("/")}; use --force`,
       );
   }
-  const results: string[] = [];
+  const formatted = new Map<string, string>();
   for (const [path, rawContent] of plan) {
-    const content = await formatGeneratedFile(path, rawContent),
-      exists = existsSync(path),
-      unchanged = exists && readFileSync(path, "utf8") === content;
-    results.push(
-      `${options.dryRun ? "Would write" : unchanged ? "Unchanged" : exists ? "Updated" : "Created"} ${path}`,
-    );
-    if (!options.dryRun && !unchanged) {
-      atomicWrite(path, content);
-      const marker = join(dirname(path), ".gitkeep");
-      if (existsSync(marker)) rmSync(marker);
-    }
+    formatted.set(path, await formatGeneratedFile(path, rawContent));
   }
-  return { files: results, hints };
+  validatePlan(formatted, anchoredEdits, d);
+  return { files: formatted, anchoredEdits, ormArtifacts, hints };
 }
