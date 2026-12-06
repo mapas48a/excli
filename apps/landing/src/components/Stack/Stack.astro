@@ -1,0 +1,56 @@
+---
+import './Stack.css';
+import BrandLogo from '../BrandLogo/BrandLogo.astro';
+import SectionHeading from '../SectionHeading/SectionHeading.astro';
+import {
+  ormRows, stackColumns, stackHeading, validationLabel, validationLibs,
+} from '../../data/stack';
+---
+
+<section class="stack-section section" id={stackHeading.id} aria-labelledby={`${stackHeading.id}-title`}>
+  <SectionHeading {...stackHeading} />
+  <table class="matrix">
+    <caption class="sr-only">Supported ORMs and the databases each one works with</caption>
+    <thead>
+      <tr>
+        <th scope="col">{stackColumns.orm}</th>
+        <th scope="col">{stackColumns.layer}</th>
+        <th scope="col">{stackColumns.databases}</th>
+        <th scope="col">{stackColumns.notes}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {ormRows.map((row) => (
+        <tr>
+          <th scope="row" data-label={stackColumns.orm}>
+            <span class="matrix__item">
+              {row.logo && <BrandLogo id={row.logo} size={20} />}
+              <code>--orm {row.orm}</code>
+            </span>
+          </th>
+          <td data-label={stackColumns.layer}>{row.layer}</td>
+          <td data-label={stackColumns.databases}>
+            {row.databases.length === 0 && 'none'}
+            <ul role="list" class="matrix__dbs">
+              {row.databases.map((db) => (
+                <li class="matrix__item"><BrandLogo id={db.logo} size={16} /><span>{db.name}</span></li>
+              ))}
+            </ul>
+          </td>
+          <td data-label={stackColumns.notes}>{row.notes}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+  <div class="validation">
+    <h3 class="validation__label">{validationLabel}</h3>
+    <ul role="list" class="validation__list">
+      {validationLibs.map((lib) => (
+        <li class="matrix__item">
+          {lib.logo && <BrandLogo id={lib.logo} size={18} />}
+          <code>--validation {lib.name}</code>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>

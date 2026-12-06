@@ -1,0 +1,13 @@
+---
+import './SectionHeading.css';
+import type { Heading } from '../../data/types';
+
+interface Props extends Heading {}
+
+const { id, title, lead } = Astro.props;
+---
+
+<header class="section-heading">
+  <h2 id={`${id}-title`} class="section-heading__title">{title}</h2>
+  {lead && <p class="section-heading__lead">{lead}</p>}
+</header>

@@ -1,0 +1,19 @@
+---
+import './AutoExport.css';
+import CodeBlock from '../CodeBlock/CodeBlock.astro';
+import { features } from '../../data/generator';
+---
+
+<section class="auto section" aria-label="How generation behaves">
+  <ul role="list" class="auto__list">
+    {features.map((feature) => (
+      <li class="auto__row" id={feature.id}>
+        <div class="auto__text">
+          <h3 class="auto__title">{feature.title}</h3>
+          <p class="auto__body">{feature.body}</p>
+        </div>
+        <CodeBlock code={feature.code.join('\n')} />
+      </li>
+    ))}
+  </ul>
+</section>

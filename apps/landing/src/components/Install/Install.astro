@@ -1,0 +1,16 @@
+---
+import './Install.css';
+import SectionHeading from '../SectionHeading/SectionHeading.astro';
+import Tabs from '../Tabs/Tabs.astro';
+import { install, installCommands } from '../../data/commands';
+---
+
+<section class="install section" id={install.id} aria-labelledby={`${install.id}-title`}>
+  <div class="split">
+    <SectionHeading id={install.id} title={install.title} lead={install.lead} />
+    <div class="install__box">
+      <Tabs items={installCommands} label="Package manager" />
+      <p class="install__note">{install.requirement}</p>
+    </div>
+  </div>
+</section>

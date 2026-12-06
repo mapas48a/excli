@@ -1,0 +1,38 @@
+---
+import './Terminal.css';
+import type { TerminalLine } from '../../data/terminal';
+
+interface Props {
+  title: string;
+  lines: TerminalLine[];
+}
+
+const { title, lines } = Astro.props;
+---
+
+<figure class="terminal" data-terminal aria-label="Animated demo: creating a project with excli">
+  <figcaption class="terminal__bar">
+    <span class="terminal__dots" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="terminal__title">{title}</span>
+    <button type="button" class="terminal__replay" data-replay hidden>Replay</button>
+  </figcaption>
+  <div class="terminal__body">
+    {lines.map((line) => (
+      <p class={`terminal__line terminal__line--${line.kind}`} data-kind={line.kind}>
+        {line.kind === 'cmd' || line.kind === 'run' ? (
+          <>
+            <span class="terminal__prompt" aria-hidden="true">{line.kind === 'cmd' ? '$' : '>'}</span>
+            <span data-typed={line.text}>{line.text}</span>
+          </>
+        ) : line.kind === 'pick' ? (
+          <>
+            <span>{line.text}</span>
+            <span class="terminal__value">{line.value}</span>
+          </>
+        ) : (
+          <span>{line.text}</span>
+        )}
+      </p>
+    ))}
+  </div>
+</figure>

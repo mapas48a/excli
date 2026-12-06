@@ -1,0 +1,31 @@
+.auto__list {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.auto__row {
+  display: grid;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.auto__title {
+  margin-bottom: var(--space-2);
+  font-size: var(--step-1);
+}
+
+.auto__body {
+  max-width: 50ch;
+  color: var(--muted);
+}
+
+@media (min-width: 60rem) {
+  .auto__row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: var(--space-7);
+  }
+}
+
+.auto__row > * {
+  min-width: 0;
+}

@@ -1,0 +1,10 @@
+.install__box {
+  display: grid;
+  gap: var(--space-4);
+  align-self: center;
+}
+
+.install__note {
+  color: var(--muted);
+  font-size: var(--step--1);
+}

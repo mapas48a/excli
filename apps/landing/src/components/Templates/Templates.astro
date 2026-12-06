@@ -1,0 +1,14 @@
+---
+import './Templates.css';
+import CodeBlock from '../CodeBlock/CodeBlock.astro';
+import SectionHeading from '../SectionHeading/SectionHeading.astro';
+import { templateCommand, templateIds, templatesHeading } from '../../data/templates';
+---
+
+<section class="tpl section" id={templatesHeading.id} aria-labelledby={`${templatesHeading.id}-title`}>
+  <SectionHeading {...templatesHeading} />
+  <ul role="list" class="tpl__list">
+    {templateIds.map((id) => <li class="tpl__item"><code>{id}</code></li>)}
+  </ul>
+  <CodeBlock code={templateCommand} prompt="$" copy />
+</section>

@@ -1,0 +1,23 @@
+---
+import './BrandLogo.css';
+import { logos, type LogoId } from '../../data/logos';
+
+interface Props {
+  id: LogoId;
+  size?: number;
+  /** Decorative by default: the neighbouring text names the technology. */
+  label?: boolean;
+}
+
+const { id, size = 20, label = false } = Astro.props;
+const logo = logos[id];
+const swaps = logo.light.src !== logo.dark.src;
+const alt = label ? logo.name : '';
+---
+
+<span class:list={['brand-logo', { 'brand-logo--tile': logo.tile }]}>
+  <img class="brand-logo__img brand-logo__img--light" src={logo.light.src} {alt} width={size} height={size} />
+  {swaps && (
+    <img class="brand-logo__img brand-logo__img--dark" src={logo.dark.src} {alt} width={size} height={size} />
+  )}
+</span>

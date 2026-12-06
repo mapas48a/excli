@@ -1,0 +1,20 @@
+---
+import './Agents.css';
+import CodeBlock from '../CodeBlock/CodeBlock.astro';
+import FileTree from '../FileTree/FileTree.astro';
+import SectionHeading from '../SectionHeading/SectionHeading.astro';
+import { agentFiles, agentsFlag, agentsFlagAlt, agentsHeading } from '../../data/agents';
+---
+
+<section class="agents section" id={agentsHeading.id} aria-labelledby={`${agentsHeading.id}-title`}>
+  <div class="split">
+    <div class="agents__text">
+      <SectionHeading {...agentsHeading} />
+      <CodeBlock code={agentsFlag} />
+      <CodeBlock code={agentsFlagAlt} />
+    </div>
+    <div class="agents__files">
+      <FileTree nodes={agentFiles} label="Agent instruction files" />
+    </div>
+  </div>
+</section>

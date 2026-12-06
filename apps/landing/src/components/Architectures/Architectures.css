@@ -1,0 +1,64 @@
+/* One frame divided by hairlines, not four separate cards. */
+.arch__grid {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.arch__item {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  padding: var(--space-5);
+}
+
+.arch__item + .arch__item {
+  border-top: 1px solid var(--line);
+}
+
+.arch__name {
+  font-size: var(--step-2);
+}
+
+.arch__summary {
+  min-height: 3.2em;
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+
+.arch__flag {
+  align-self: end;
+  justify-self: start;
+  padding: var(--space-1) var(--space-2);
+  background: var(--term-bg);
+  color: var(--term-ink);
+  border-radius: var(--radius-sm);
+}
+
+@media (min-width: 40rem) {
+  .arch__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .arch__item:nth-child(even) {
+    border-left: 1px solid var(--line);
+  }
+
+  .arch__item:nth-child(2) {
+    border-top: 0;
+  }
+}
+
+@media (min-width: 72rem) {
+  .arch__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .arch__item + .arch__item {
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+}

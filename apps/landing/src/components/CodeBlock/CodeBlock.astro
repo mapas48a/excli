@@ -1,0 +1,18 @@
+---
+import './CodeBlock.css';
+
+interface Props {
+  code: string;
+  prompt?: string;
+  copy?: boolean;
+}
+
+const { code, prompt, copy = false } = Astro.props;
+---
+
+<div class="code" data-code>
+  <pre class="code__pre">{prompt && (
+    <span class="code__prompt" aria-hidden="true">{prompt} </span>
+  )}<code>{code}</code></pre>
+  {copy && <button type="button" class="code__copy" data-copy data-label="Copy" hidden>Copy</button>}
+</div>

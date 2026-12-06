@@ -1,0 +1,46 @@
+/* Light and dark artwork swap with the theme; only one image is ever visible. */
+.brand-logo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  vertical-align: middle;
+}
+
+.brand-logo__img {
+  display: block;
+  object-fit: contain;
+}
+
+.brand-logo__img--dark {
+  display: none;
+}
+
+:root[data-theme='dark'] .brand-logo__img--light:not(:only-child) {
+  display: none;
+}
+
+:root[data-theme='dark'] .brand-logo__img--dark {
+  display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .brand-logo__img--light:not(:only-child) {
+    display: none;
+  }
+
+  :root:not([data-theme='light']) .brand-logo__img--dark {
+    display: block;
+  }
+}
+
+:root[data-theme='dark'] .brand-logo--tile {
+  padding: 2px;
+  background: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .brand-logo--tile {
+    padding: 2px;
+    background: #ffffff;
+  }
+}

@@ -1,0 +1,36 @@
+.cta__panel {
+  display: grid;
+  gap: var(--space-5);
+  align-items: end;
+  padding: var(--space-6);
+  background: var(--term-bg);
+  color: var(--term-ink);
+  border-radius: var(--radius-md);
+}
+
+.cta__title {
+  max-width: 16ch;
+  font-size: var(--step-3);
+}
+
+.cta__lead {
+  margin-top: var(--space-3);
+  color: var(--term-dim);
+}
+
+.cta__panel .button {
+  justify-self: start;
+  background: var(--white);
+  color: var(--black);
+}
+
+@media (min-width: 48rem) {
+  .cta__panel {
+    grid-template-columns: 1fr auto;
+  }
+
+  .cta__panel .tree-art {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
