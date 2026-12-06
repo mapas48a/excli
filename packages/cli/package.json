@@ -1,0 +1,30 @@
+{
+  "name": "excli",
+  "version": "0.1.0",
+  "description": "Scaffold and generate Express.js projects",
+  "type": "module",
+  "bin": {
+    "excli": "dist/index.js",
+    "exc": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "templates"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "bun build src/index.ts --target=node --outfile=dist/index.js",
+    "test": "bun test",
+    "check:specs": "bun run scripts/check-specs.ts",
+    "check:arch": "bun run scripts/check-arch.ts",
+    "typecheck": "tsc --noEmit",
+    "e2e": "bun run scripts/e2e.ts",
+    "pack:smoke": "bun run scripts/pack-smoke.ts"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "@types/node": "^22.20.7"
+  }
+}

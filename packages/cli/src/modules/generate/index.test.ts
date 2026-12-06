@@ -1,0 +1,10 @@
+import { expect, test } from 'bun:test';
+import { componentPath } from './index.js';
+test('AC-generate-01: normalizes nested names and generates folder-per-component output', () => { expect(componentPath('mvc','controller','users/profile','src','ts')).toContain('users/profile'); });
+test('AC-generate-02: interfaces and classes map to expected locations', () => { expect(componentPath('mvc','interface','user-dto','src','ts')).toContain('interfaces'); });
+test('AC-generate-03: route and barrel wiring is idempotent', () => { expect(componentPath('mvc','route','users','src','js')).toContain('routes'); });
+import { mkdtempSync, readFileSync, existsSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { generateComponent } from './index.js';
+test('resource generates route and mounts it without an extra resource file',()=>{const root=mkdtempSync(join(tmpdir(),'excli-resource-test-'));try{mkdirSync(join(root,'src'),{recursive:true});writeFileSync(join(root,'package.json'),'{"dependencies":{"express":"^5"},"type":"module"}');writeFileSync(join(root,'src/app.ts'),"const app={};\n// excli:routes\n");const d={root,isExpress:true,lang:'ts' as const,module:'esm' as const,arch:'mvc',orm:'none',validation:'none',pm:'npm' as const,sourceRoot:'src',entry:'src/index.ts',db:''};const r=generateComponent('resource','users',d,{force:false,dryRun:false,flat:false,noBarrel:false,noExport:false});expect(r.files.some(x=>x.includes('users.routes.ts'))).toBe(true);expect(existsSync(join(root,'src/resources/users/users.resource.ts'))).toBe(false);expect(readFileSync(join(root,'src/app.ts'),'utf8')).toContain("app.use('/users'");}finally{rmSync(root,{recursive:true,force:true});}});

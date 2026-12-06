@@ -1,0 +1,49 @@
+import { mkdtempSync, readdirSync, rmSync, readFileSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { spawnSync, spawn } from 'node:child_process';
+
+type Combo={id:string;arch:string;lang:'ts'|'js';orm:string;db:string;validation:string;cjs:boolean};
+const matrix:Combo[]=[
+ {id:'rest-mvc-ts-zod',arch:'mvc',lang:'ts',orm:'none',db:'',validation:'zod',cjs:false},
+ {id:'rest-mvvm-ts-prisma',arch:'mvvm',lang:'ts',orm:'prisma',db:'sqlite',validation:'zod',cjs:false},
+ {id:'rest-sdd-ts-drizzle-valibot',arch:'sdd',lang:'ts',orm:'drizzle',db:'sqlite',validation:'valibot',cjs:false},
+ {id:'api-layered-ts-typeorm-joi',arch:'layered',lang:'ts',orm:'typeorm',db:'mysql',validation:'joi',cjs:false},
+ {id:'mongo-mvc-ts-mongoose-class-validator',arch:'mvc',lang:'ts',orm:'mongoose',db:'mongodb',validation:'class-validator',cjs:false},
+ {id:'rest-mvc-js-esm-none',arch:'mvc',lang:'js',orm:'none',db:'',validation:'none',cjs:false},
+ {id:'rest-mvvm-js-esm-valibot',arch:'mvvm',lang:'js',orm:'none',db:'',validation:'valibot',cjs:false},
+ {id:'rest-sdd-js-esm-joi',arch:'sdd',lang:'js',orm:'none',db:'',validation:'joi',cjs:false},
+ {id:'api-layered-js-esm',arch:'layered',lang:'js',orm:'none',db:'',validation:'none',cjs:false},
+ {id:'rest-mvc-js-cjs-zod',arch:'mvc',lang:'js',orm:'none',db:'',validation:'zod',cjs:true},
+];
+const argv=process.argv.slice(2);const pick=(key:string,fallback:string)=>{const i=argv.indexOf(key);return i<0?fallback:argv[i+1]||fallback;};const one=pick('--combo','');const pmArg=pick('--pm','all');const fast=argv.includes('--fast');
+const selected=matrix.filter(x=>!one||x.id===one||x.id.startsWith(one));if(!selected.length)throw new Error(`Unknown e2e combo: ${one}`);
+const managers=(pmArg==='all'?['npm','pnpm','bun']:[pmArg]).filter(x=>['npm','pnpm','bun'].includes(x));if(!managers.length)throw new Error(`Unsupported package manager: ${pmArg}`);
+const combos=fast?selected.slice(0,3):selected;const cliDir=resolve(import.meta.dir,'..'),dist=join(cliDir,'dist/index.js');
+const temp=mkdtempSync(join(tmpdir(),'excli-e2e-')),packDir=join(temp,'pack');
+const run=(cmd:string,args:string[],cwd:string,env:NodeJS.ProcessEnv=process.env):string=>{const executable=Bun.which(cmd)||cmd;const r=spawnSync(executable,args,{cwd,encoding:'utf8',env,stdio:'pipe'});if(r.status!==0)throw new Error(`${cmd} ${args.join(' ')} failed at ${cwd} (${r.status}; ${r.error?.message||'no process error'})\n${r.stdout}\n${r.stderr}`);return r.stdout;};
+const runPm=(pm:string,args:string[],cwd:string,env:NodeJS.ProcessEnv=process.env)=>pm==='pnpm'?run('npx',['--yes','pnpm@latest',...args],cwd,env):run(pm,args,cwd,env);
+const rows:Array<[string,string,string]>=[];let port=3300;
+function installCli(pm:string,runner:string,tar:string){if(pm==='npm'){run('npm',['init','-y'],runner);run('npm',['install','--no-audit','--no-fund',tar],runner);}else if(pm==='pnpm'){runPm('pnpm',['init'],runner);runPm('pnpm',['add','--ignore-workspace',`file:${tar}`],runner);}else{run('bun',['init','-y'],runner);run('bun',['add','-d',tar],runner);}}
+function cliBin(runner:string){return join(runner,'node_modules','.bin',process.platform==='win32'?'excli.cmd':'excli');}
+function runCli(pm:string,runner:string,args:string[],cwd:string){if(pm==='npm')return run('npm',['exec','--prefix',runner,'--','excli',...args],cwd);return run(cliBin(runner),args,cwd);}
+function stopServer(child:ReturnType<typeof spawn>):void{if(child.pid&&process.platform!=='win32'){try{process.kill(-child.pid,'SIGTERM');}catch{child.kill();}}else child.kill();}
+try{
+ mkdirSync(packDir,{recursive:true});run('npm',['pack','--pack-destination',packDir],cliDir);const tar=join(packDir,readdirSync(packDir).find(x=>x.endsWith('.tgz'))!);
+ for(const pm of managers)for(const combo of combos){const id=`${pm}:${combo.id}`,runner=join(temp,`${pm}-${combo.id}`),project=join(runner,'project');let server:ReturnType<typeof spawn>|undefined;port++;
+ try{
+  mkdirSync(runner,{recursive:true});installCli(pm,runner,tar);const newArgs=['new',project,'--lang',combo.lang,'--arch',combo.arch,'--orm',combo.orm,'--validation',combo.validation,'--no-install','--no-git','--agents','none'];if(combo.db)newArgs.push('--db',combo.db);if(combo.cjs)newArgs.push('--cjs');
+  runCli(pm,runner,newArgs,runner);runPm(pm,pm==='npm'?['install','--no-audit','--no-fund']:['install'],project);
+  runPm(pm,['run','typecheck'],project);runPm(pm,['test'],project);runPm(pm,['run','build'],project);
+  const env={...process.env,PORT:String(port)};const start=pm==='pnpm'?['--yes','pnpm@latest','run','start']:['run','start'];server=spawn(pm==='pnpm'?'npx':pm,start,{cwd:project,stdio:'ignore',env,detached:process.platform!=='win32'});let health='';for(let i=0;i<30;i++){try{health=await(await fetch(`http://127.0.0.1:${port}/health`)).text();if(health)break;}catch{}await new Promise(r=>setTimeout(r,400));}
+  if(!health.includes('"ok"'))throw new Error('GET /health did not return status ok');const users=await(await fetch(`http://127.0.0.1:${port}/users`)).text();if(!users.includes('Ada'))throw new Error('GET /users did not return example user');
+  stopServer(server);server=undefined;
+  const gen=(...args:string[])=>runCli(pm,runner,args,project);
+  gen('g','controller','users/profile');gen('g','service','users/profile');gen('g','route','users/profile');gen('g','route','users/profile','--force');gen('g','resource','items');
+  if(combo.lang==='ts'){gen('g','interface','user-dto');gen('g','class','mailer');}else gen('g','class','mailer');
+  const appFile=join(project,'src/app.'+(combo.lang==='ts'?'ts':'js'));const app=readFileSync(appFile,'utf8');if((app.split("app.use('/users/profile'").length-1)!==1)throw new Error('route wiring was not idempotent');
+  runPm(pm,['run','typecheck'],project);rows.push([id,'PASS','']);
+ }catch(error){if(server)stopServer(server);rows.push([id,'FAIL',error instanceof Error?error.message:String(error)]);process.exitCode=1;}
+ }
+}finally{if(!process.exitCode)rmSync(temp,{recursive:true,force:true});}
+console.log(`Package manager | Combo | Result\n--- | --- | ---\n${rows.map(([a,b,c])=>`${a} | ${b} | ${c.replaceAll('\n',' ')}`).join('\n')}`);

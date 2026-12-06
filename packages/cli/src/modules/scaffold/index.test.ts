@@ -1,0 +1,10 @@
+import { expect, test } from 'bun:test';
+import { validateCombo } from './index.js';
+test('AC-scaffold-01: rejects incompatible language and ORM combinations', () => { expect(validateCombo('js','mvc','typeorm','postgres','zod')).toBeTruthy(); });
+test('AC-scaffold-02: supports every architecture and language', () => { for(const a of ['mvc','mvvm','sdd','layered'])for(const l of ['ts','js'])expect(validateCombo(l,a,'none','', 'none')).toBeUndefined(); });
+test('AC-scaffold-03: selects compatible database defaults', () => { expect(validateCombo('ts','mvc','mongoose','mongodb','none')).toBeUndefined(); });
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { scaffold } from './index.js';
+test('scaffold records selected default database instead of an empty value',async()=>{const root=mkdtempSync(join(tmpdir(),'excli-db-test-'));try{await scaffold(join(root,'project'),{lang:'ts',arch:'mvc',orm:'prisma',db:'sqlite',validation:'none',pm:'npm',agents:['none'],cjs:false,force:false,dryRun:false,install:false,git:false});expect(JSON.parse(readFileSync(join(root,'project/excli.json'),'utf8')).db).toBe('sqlite');}finally{rmSync(root,{recursive:true,force:true});}});

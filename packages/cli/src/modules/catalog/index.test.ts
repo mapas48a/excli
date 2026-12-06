@@ -1,0 +1,10 @@
+import { expect, test } from 'bun:test';
+import { catalog, resolvePreset } from './index.js';
+test('AC-catalog-01: every preset resolves to existing layer directories', () => { for (const preset of catalog.presets) expect(resolvePreset(preset)).toBeTruthy(); });
+test('AC-catalog-02: exposes supported choices and package versions', () => { expect(catalog.layers.arch).toContain('mvc'); expect(catalog.versions.express).toMatch(/^\^/); });
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { discoverTemplates, validateTemplate } from './index.js';
+test('AC-catalog-03: discovers a newly added template folder with no registry edit',()=>{const root=mkdtempSync(join(tmpdir(),'excli-templates-'));try{mkdirSync(join(root,'fixture'),{recursive:true});writeFileSync(join(root,'fixture/index.ts'),`export default {id:'fixture',name:'Fixture API',description:'A fixture template.',tags:['test'],selection:{lang:'ts',arch:'mvc',orm:'none',validation:'none'}};`);expect(discoverTemplates(root).map(x=>x.id)).toEqual(['fixture']);}finally{rmSync(root,{recursive:true,force:true});}});
+test('AC-catalog-04: validates template ids, descriptions, and combinations',()=>{expect(()=>validateTemplate({id:'wrong',name:'x',description:'A template.',tags:[],selection:{lang:'ts',arch:'mvc',orm:'none',validation:'none'}},'folder')).toThrow();});
