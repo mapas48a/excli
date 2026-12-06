@@ -55,7 +55,7 @@ curl localhost:3000/health  # {"status":"ok"}
 excli g resource posts      # repository, model, service, schema, controller, routes, test
 ```
 
-When excli finishes, it prints next steps, including a hint for your package manager: `npx excli g controller products` (`pnpm dlx excli ...` with pnpm, `bunx excli ...` with bun).
+When excli finishes, it prints next steps, including a hint for your package manager: `npx excli g resource products` (`pnpm dlx excli ...` with pnpm, `bunx excli ...` with bun).
 
 Run non-interactively with flags:
 
@@ -140,34 +140,34 @@ Adds a layer to an existing Express project.
 
 | Command | Behavior |
 |---|---|
-| `excli add orm <prisma\|drizzle\|typeorm\|mongoose>` | Rewrites the example API layer (app, server, routes, models, controllers, repository) to use the ORM, updates `package.json` and `excli.json`, then installs dependencies. Because it rewrites files, it refuses to run without `--force`. `--dry-run` lists the files. |
+| `excli add orm <prisma\|drizzle\|typeorm\|mongoose>` | Rewrites the example API layer (app, server, routes, models, controllers, repository) to use the ORM, updates `package.json` and `excli.json`, then installs dependencies (skip with `--no-install`). Because it rewrites files, it refuses to run without `--force`. Every file it replaces is first saved next to it as `<file>.excli-bak`. `--dry-run` lists the files. |
 | `excli add validation none` | Updates `excli.json` only. |
-| `excli add validation <zod\|valibot\|joi\|class-validator>` | Refused: adding validation alone cannot wire the existing controller. Scaffold with `--validation` instead. |
-| `excli add agents <list>` | Writes the agent files (for example `cursor`) and merges them into `excli.json`. |
+| `excli add validation <zod\|valibot\|joi\|class-validator>` | Refused with a hint to scaffold with `--validation`: adding validation alone cannot wire the existing controller. |
+| `excli add agents <list>` | Writes the agent files (for example `cursor,copilot`) and merges them into `excli.json`. It refuses to overwrite an existing agent file without `--force`. |
 
 The same language rules apply: `typeorm` and `class-validator` need TypeScript. If the ORM is already configured, excli prints `Already configured`.
 
 ```sh
 excli add orm prisma --force
-excli add agents cursor
+excli add agents cursor,copilot
 ```
 
 ### `excli doctor`
 
-Reports detected project info and problems: language, package manager, architecture, ORM, validation, entry file, and Node and Bun versions. Use `--json` for machine-readable output.
+Reports detected project info and problems: language, module system, package manager, architecture, ORM, validation, source root, entry file, and Node and Bun versions. Use `--json` for machine-readable output. It exits non-zero when it finds problems.
 
 ### Global flags
 
 | Flag | Meaning |
 |---|---|
-| `-h`, `--help` | Grouped help with examples |
+| `-h`, `--help` | Grouped help with examples. Every command has its own full help: `excli new --help`, `excli g --help`, `excli add --help`, `excli doctor --help`, `excli templates --help` |
 | `-v`, `--version` | Print the version |
 | `--dry-run` | Print what would be written; write nothing |
 | `--json` | Machine-readable output (`templates`, `doctor`) |
 
 ## Architectures
 
-Every architecture includes `src/app.ts` (a testable app factory), `src/server.ts` (listen), `src/index.ts` (entry and barrel), `src/config/env.ts`, `src/middlewares/{error,notFound}`, `src/db/users.repository.ts` and one test in `src/test/`. The trees below come from real output of `excli new <name> --arch <arch> --yes` (TypeScript, no ORM, zod). Empty `.gitkeep` files are omitted.
+Every architecture includes `src/app.ts` (a testable app factory), `src/server.ts` (listen), `src/index.ts` (entry and barrel), `src/config/env.ts`, `src/middlewares/{error,notFound}`, an example `users` repository and one test in `src/test/`. In `mvc`, `mvvm` and `sdd` the repository is `src/db/users.repository.ts`; `layered` keeps it in `infrastructure/repositories/`. The trees below come from real output of `excli new <name> --arch <arch> --yes` (TypeScript, no ORM, zod). Empty `.gitkeep` files are omitted.
 
 ### `mvc`
 
@@ -233,15 +233,16 @@ src/
 ├─ app.ts  index.ts  server.ts
 ├─ application/list-users.ts
 ├─ config/env.ts
-├─ db/users.repository.ts
-├─ domain/user.ts
-├─ infrastructure/users.repository.ts
+├─ domain/                                  # empty, ready for your entities
+├─ infrastructure/repositories/users.repository.ts
 ├─ interfaces/http/
 │  ├─ controllers/users.controller.ts
 │  └─ routes/{users.routes.ts,user.schema.ts}
 ├─ middlewares/{error,notFound}.ts
 └─ test/app.test.ts
 ```
+
+With an ORM, the database client goes in `infrastructure/db/` (for example `infrastructure/db/client.ts`).
 
 ## ORM and validation
 
@@ -254,9 +255,9 @@ src/
 | `mongoose` | Model and connection | `mongodb` | `mongodb` |
 
 - Every ORM project gets `.env.example` with `DATABASE_URL`. `postgres`, `mysql` and `mongodb` choices also get `docker-compose.yml`.
-- `prisma` and `drizzle` run migrations before `dev` through `predev` scripts (`prisma db push`, `drizzle-kit push`).
+- `prisma` and `drizzle` create the schema before `dev` and `start` through `predev` and `prestart` scripts (`prisma db push`, `drizzle-kit push`). Prisma also runs `prisma generate` before `build` and `typecheck`.
 - **JavaScript** supports `prisma`, `drizzle` and `mongoose`, in ESM and CommonJS. `typeorm` is TypeScript only and is rejected with `--lang js`.
-- **Tests** run with `node:test` through `tsx` (TypeScript) or `node --test` and need no external database: `prisma` and `drizzle` prepare a local test database with `scripts/prepare-test-db.mjs`, `typeorm` uses an in-process `sql.js` database, and `mongoose` starts `mongodb-memory-server`.
+- **Tests** run with `node:test` through `tsx` (TypeScript) or `node --test` and need no external database: `prisma` and `drizzle` prepare a local test database (`scripts/prepare-test-db.mjs`; override with `TEST_DATABASE_URL`), and Prisma runs the tests through `scripts/run-tests.mjs`, `typeorm` uses an in-process `sql.js` database, and `mongoose` starts `mongodb-memory-server`.
 
 | `--validation` | Notes |
 |---|---|
@@ -290,7 +291,8 @@ Run these commands inside a project created by `excli`.
 Types: `controller`, `service`, `route`, `model`, `middleware`, `schema`, `repository`, `viewmodel`, `view`, `spec`, `interface`, `class`, `resource`, `test`.
 
 - `schema` is a validation schema in the project's chosen library.
-- `resource` creates repository, model, service, schema, controller, routes and a test in one go, and mounts the routes in `src/app.ts`. Use it to add a whole feature. A single type such as `controller` creates only that file, so run `resource` when you need the pieces to work together.
+- `resource` creates repository, model, service, schema, controller, routes and a test in one go, and mounts the routes in `src/app.ts`. Use it to add a whole feature.
+- **Standalone components are self-contained.** `excli g controller products` also creates the repository, service and schema the controller imports, so the project still typechecks. `excli g service users/profile` also creates the repository it uses. `excli g route things` also creates and mounts the controller chain. Pure files such as `middleware`, `view`, `model`, `repository`, `schema`, `test`, `interface` and `class` create only themselves. `excli g spec billing` creates `specs/billing/billing.spec.md`.
 
 ```sh
 excli g controller products
@@ -376,7 +378,29 @@ The `agents` layer writes files based on `--agents`:
 | `cursor` | `.cursor/rules/*.mdc` |
 | `copilot` | `.github/copilot-instructions.md` |
 
-The content describes the chosen stack, the folder map, naming rules, the exact `excli g ...` commands to add things, the build, test and lint commands, and the architecture-specific workflow (the SDD loop for `sdd`). Agents are told to prefer the generator over hand-writing files.
+Real generated `AGENTS.md` (mvc, no ORM, zod):
+
+```md
+# Project instructions
+
+Stack: Express ts, mvc, none, zod.
+
+## Folder map
+controllers, services, models, routes, schemas. Tests live in src/test/; generated API specifications live in specs/.
+
+## Naming
+Use lowercase kebab-case for names and paths. Resources use plural collection names, for example users or billing/invoices.
+
+## Generation
+Use npx excli g resource users for a complete route, controller, schema, test, and repository wiring. Available types: controller, service, route, model, middleware, schema, repository, viewmodel, view, spec, interface, class, resource, test. ...
+
+## Verify changes
+Run npm run typecheck, npm run build, and npm test. The example repository is in memory; persistence resets on restart.
+```
+
+The stack line, folder map, generator command (`npx`, `pnpm dlx` or `bunx` by package manager) and verify steps change with your choices. With an ORM, the verify step also covers `DATABASE_URL`, the `db:*` script and `docker compose up -d`. An `sdd` project adds an `## SDD workflow` section: read and update the matching file in `specs/`, write a failing test in `src/test/`, implement, then run typecheck, build and tests.
+
+`CLAUDE.md` points to `AGENTS.md` and tells Claude Code to inspect the resource specification and tests before editing, run the documented checks, and preserve the generated markers. The `.claude/skills/excli-dev/SKILL.md` skill carries the same project instructions. Cursor and Copilot files use the same content. Agents are told to prefer `excli g` over hand-writing files.
 
 ### Agent skill for this CLI
 

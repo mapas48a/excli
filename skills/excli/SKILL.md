@@ -112,7 +112,7 @@ Rejected combinations (exit code non-zero, message explains):
 
 `--db` must fit the ORM. When you omit it, excli picks the default for the ORM.
 
-Tests in the generated project need no external database: prisma and drizzle prepare a local test database (`scripts/prepare-test-db.mjs`), typeorm uses `sql.js`, mongoose uses `mongodb-memory-server`. On success, excli prints next steps, ending with `npx excli g controller products` (`pnpm dlx` or `bunx` for those managers).
+Tests in the generated project need no external database: prisma and drizzle prepare a local test database (`scripts/prepare-test-db.mjs`), typeorm uses `sql.js`, mongoose uses `mongodb-memory-server`. On success, excli prints next steps, ending with `npx excli g resource products` (`pnpm dlx` or `bunx` for those managers).
 
 The new project gets an `excli.json` with the chosen settings. Later commands read it, so keep it.
 
@@ -135,10 +135,10 @@ Types: `controller`, `service`, `route`, `model`, `middleware`, `schema`, `repos
 
 Notes:
 
-- Prefer `resource` when adding a whole feature: it creates repository, model, service, schema, controller, routes and a test, mounts the route in `src/app.ts` and exports through barrels. Single types create only their own files and do not wire the other pieces, so run the typecheck after them.
+- Prefer `resource` when adding a whole feature: it creates repository, model, service, schema, controller, routes and a test, mounts the route in `src/app.ts` and exports through barrels. Standalone components are self-contained: `g controller` also creates the repository, service and schema it imports, `g service` also creates its repository, and `g route` creates and mounts the controller chain. `middleware`, `view`, `model`, `repository`, `schema`, `test`, `interface` and `class` create only themselves. Still run the typecheck after generating.
 - Names are normalized: files kebab-case, classes PascalCase (`UsersController`), variables camelCase. Pass the plain name (`users`, `user-dto`).
 - Output is one folder per component, with an `index.ts` barrel (an `// excli:exports` block). Example: `src/controllers/users/users.controller.ts`. In `sdd`: `src/modules/users/users.controller.ts`.
-- Flags: `--dry-run`, `--force`, `--no-barrel`, `--flat` (no folder), `--path <dir>`, `--no-export` (for `interface` and `class`), `--force-detect` (skip the Express check).
+- Flags: `--dry-run`, `--force`, `--no-barrel`, `--flat` (put the files in the layer folder, no per-component folder), `--path <dir>`, `--no-export` (for `interface` and `class`), `--force-detect` (skip the Express check).
 - Routes are mounted in `src/app.ts` and components are exported from their barrels automatically. The edits are idempotent, so running the same command twice is safe.
 - If excli prints a hint about a missing marker (such as `// excli:routes`), add the marker line back where the hint says, or make the one-line wiring edit by hand, then continue.
 - After generating, run the project's typecheck and tests.
@@ -160,18 +160,18 @@ excli add agents cursor
 excli add validation none
 ```
 
-- `add orm <prisma|drizzle|typeorm|mongoose>` rewrites the example API layer (app, server, routes, models, controllers, repository), updates `package.json` and `excli.json`, and installs dependencies. It refuses without `--force`. Preview with `--dry-run`. Do not run it on a project with hand-written code in those files.
+- `add orm <prisma|drizzle|typeorm|mongoose>` rewrites the example API layer (app, server, routes, models, controllers, repository), updates `package.json` and `excli.json`, and installs dependencies (skip with `--no-install`). It refuses without `--force`, and saves every file it replaces as `<file>.excli-bak` (review the backups, then delete them). Preview with `--dry-run`. Do not run it on a project with hand-written code in those files.
 - `add validation <lib>` is refused (it cannot wire the existing controller). Choose validation at `excli new --validation`. Only `add validation none` works.
-- `add agents <list>` writes the agent files and merges them into `excli.json`.
+- `add agents <list>` (for example `cursor,copilot`) writes the agent files and merges them into `excli.json`. It refuses to overwrite an existing agent file without `--force`.
 - `typeorm` and `class-validator` need TypeScript. Review `git diff` afterward.
 
 ## Spec-driven workflow (`--arch sdd`)
 
-In an `sdd` project, specs come first. Code lives in `src/modules/<feature>/{controller,service,schema,routes,test}`, and specs live in `specs/<feature>.spec.md` (purpose, endpoints, input and output schemas, acceptance criteria, edge cases).
+In an `sdd` project, specs come first. Code lives in `src/modules/<feature>/{controller,service,schema,routes,test}`, and specs live in `specs/`. The starter spec is `specs/users.spec.md`; `spec.md` and `WORKFLOW.md` at the project root describe the workflow; `excli g spec <feature>` creates `specs/<feature>/<feature>.spec.md`. A spec covers purpose, endpoints, input and output schemas, acceptance criteria and edge cases.
 
 For every change:
 
-1. Read the spec: `specs/<feature>.spec.md`.
+1. Read the spec: the feature's file in `specs/`.
 2. Update the spec to describe the new behavior. Add acceptance criteria.
 3. Write a failing test derived from the acceptance criteria.
 4. Implement the code. Create files with `excli g ...`, then fill them in.
@@ -198,9 +198,8 @@ Start a new feature with `excli g spec <feature>` (creates `specs/<feature>/<fea
 | Import path errors (`.js` extension) | NodeNext ESM TypeScript needs `./x.js` specifiers. excli follows the project's module system; confirm with `doctor`, and do not hand-edit specifiers to a different style. |
 | `add validation <lib>` refused | By design. Scaffold with `--validation`, or add the library and schema by hand with `excli g schema <name>`. |
 | `add orm` refuses | It rewrites files. Rerun with `--force` after checking `--dry-run`. |
-| Typecheck fails after a lone `g controller` | The controller expects pieces that `g resource` creates. Use `excli g resource <name>`, or generate the missing pieces. |
 | Wrong architecture layout | `excli.json` `arch` decides it. Check that file instead of guessing. |
 | Command not found | Use `npx excli`, or `bun run cli` from a source checkout. |
 | Node version error | Needs Node >= 20. |
 
-When unsure, run `excli --help` or `excli <command> --help`, and use `--dry-run` to preview.
+When unsure, run `excli --help` or `excli <command> --help` (`new`, `g`, `add`, `doctor` and `templates` each have full help), and use `--dry-run` to preview.

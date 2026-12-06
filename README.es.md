@@ -55,7 +55,7 @@ curl localhost:3000/health  # {"status":"ok"}
 excli g resource posts      # repositorio, modelo, servicio, schema, controlador, rutas, test
 ```
 
-Al terminar, excli muestra los siguientes pasos, con una pista para tu gestor de paquetes: `npx excli g controller products` (`pnpm dlx excli ...` con pnpm, `bunx excli ...` con bun).
+Al terminar, excli muestra los siguientes pasos, con una pista para tu gestor de paquetes: `npx excli g resource products` (`pnpm dlx excli ...` con pnpm, `bunx excli ...` con bun).
 
 Modo no interactivo con flags:
 
@@ -140,34 +140,34 @@ Añade una capa a un proyecto Express existente.
 
 | Comando | Comportamiento |
 |---|---|
-| `excli add orm <prisma\|drizzle\|typeorm\|mongoose>` | Reescribe la capa de API de ejemplo (app, server, rutas, modelos, controladores, repositorio) para usar el ORM, actualiza `package.json` y `excli.json`, e instala dependencias. Como reescribe archivos, se niega a ejecutarse sin `--force`. `--dry-run` lista los archivos. |
+| `excli add orm <prisma\|drizzle\|typeorm\|mongoose>` | Reescribe la capa de API de ejemplo (app, server, rutas, modelos, controladores, repositorio) para usar el ORM, actualiza `package.json` y `excli.json`, e instala dependencias (omítelo con `--no-install`). Como reescribe archivos, se niega a ejecutarse sin `--force`. Cada archivo que reemplaza se guarda antes junto a él como `<file>.excli-bak`. `--dry-run` lista los archivos. |
 | `excli add validation none` | Solo actualiza `excli.json`. |
-| `excli add validation <zod\|valibot\|joi\|class-validator>` | Rechazado: añadir solo la validación no puede conectar el controlador existente. Crea el proyecto con `--validation`. |
-| `excli add agents <lista>` | Escribe los archivos de agente (por ejemplo `cursor`) y los une en `excli.json`. |
+| `excli add validation <zod\|valibot\|joi\|class-validator>` | Rechazado con una pista para crear el proyecto con `--validation`: añadir solo la validación no puede conectar el controlador existente. |
+| `excli add agents <lista>` | Escribe los archivos de agente (por ejemplo `cursor,copilot`) y los une en `excli.json`. Se niega a sobrescribir un archivo de agente existente sin `--force`. |
 
 Rigen las mismas reglas de lenguaje: `typeorm` y `class-validator` requieren TypeScript. Si el ORM ya está configurado, excli muestra `Already configured`.
 
 ```sh
 excli add orm prisma --force
-excli add agents cursor
+excli add agents cursor,copilot
 ```
 
 ### `excli doctor`
 
-Informa de la información detectada del proyecto y de los problemas: lenguaje, gestor de paquetes, arquitectura, ORM, validación, archivo de entrada y versiones de Node y Bun. Usa `--json` para salida legible por máquinas.
+Informa de la información detectada del proyecto y de los problemas: lenguaje, sistema de módulos, gestor de paquetes, arquitectura, ORM, validación, raíz de código, archivo de entrada y versiones de Node y Bun. Usa `--json` para salida legible por máquinas. Termina con código distinto de cero si encuentra problemas.
 
 ### Flags globales
 
 | Flag | Significado |
 |---|---|
-| `-h`, `--help` | Ayuda agrupada con ejemplos |
+| `-h`, `--help` | Ayuda agrupada con ejemplos. Cada comando tiene su ayuda completa: `excli new --help`, `excli g --help`, `excli add --help`, `excli doctor --help`, `excli templates --help` |
 | `-v`, `--version` | Muestra la versión |
 | `--dry-run` | Muestra lo que se escribiría; no escribe nada |
 | `--json` | Salida legible por máquinas (`templates`, `doctor`) |
 
 ## Arquitecturas
 
-Todas las arquitecturas incluyen `src/app.ts` (fábrica de la app, testeable), `src/server.ts` (listen), `src/index.ts` (entrada y barrel), `src/config/env.ts`, `src/middlewares/{error,notFound}`, `src/db/users.repository.ts` y un test en `src/test/`. Los árboles de abajo salen de la salida real de `excli new <name> --arch <arch> --yes` (TypeScript, sin ORM, zod). Se omiten los `.gitkeep` vacíos.
+Todas las arquitecturas incluyen `src/app.ts` (fábrica de la app, testeable), `src/server.ts` (listen), `src/index.ts` (entrada y barrel), `src/config/env.ts`, `src/middlewares/{error,notFound}`, un repositorio de ejemplo de `users` y un test en `src/test/`. En `mvc`, `mvvm` y `sdd` el repositorio es `src/db/users.repository.ts`; `layered` lo guarda en `infrastructure/repositories/`. Los árboles de abajo salen de la salida real de `excli new <name> --arch <arch> --yes` (TypeScript, sin ORM, zod). Se omiten los `.gitkeep` vacíos.
 
 ### `mvc`
 
@@ -233,15 +233,16 @@ src/
 ├─ app.ts  index.ts  server.ts
 ├─ application/list-users.ts
 ├─ config/env.ts
-├─ db/users.repository.ts
-├─ domain/user.ts
-├─ infrastructure/users.repository.ts
+├─ domain/                                  # vacío, listo para tus entidades
+├─ infrastructure/repositories/users.repository.ts
 ├─ interfaces/http/
 │  ├─ controllers/users.controller.ts
 │  └─ routes/{users.routes.ts,user.schema.ts}
 ├─ middlewares/{error,notFound}.ts
 └─ test/app.test.ts
 ```
+
+Con un ORM, el cliente de base de datos va en `infrastructure/db/` (por ejemplo `infrastructure/db/client.ts`).
 
 ## ORM y validación
 
@@ -254,9 +255,9 @@ src/
 | `mongoose` | Modelo y conexión | `mongodb` | `mongodb` |
 
 - Cada proyecto con ORM recibe `.env.example` con `DATABASE_URL`. Las opciones `postgres`, `mysql` y `mongodb` también reciben `docker-compose.yml`.
-- `prisma` y `drizzle` preparan la base antes de `dev` con scripts `predev` (`prisma db push`, `drizzle-kit push`).
+- `prisma` y `drizzle` crean el schema antes de `dev` y `start` con scripts `predev` y `prestart` (`prisma db push`, `drizzle-kit push`). Prisma también ejecuta `prisma generate` antes de `build` y `typecheck`.
 - **JavaScript** soporta `prisma`, `drizzle` y `mongoose`, en ESM y CommonJS. `typeorm` es solo TypeScript y se rechaza con `--lang js`.
-- **Tests**: se ejecutan con `node:test` mediante `tsx` (TypeScript) o `node --test` y no necesitan una base de datos externa: `prisma` y `drizzle` preparan una base de pruebas local con `scripts/prepare-test-db.mjs`, `typeorm` usa una base `sql.js` en proceso, y `mongoose` arranca `mongodb-memory-server`.
+- **Tests**: se ejecutan con `node:test` mediante `tsx` (TypeScript) o `node --test` y no necesitan una base de datos externa: `prisma` y `drizzle` preparan una base de pruebas local (`scripts/prepare-test-db.mjs`; cámbiala con `TEST_DATABASE_URL`), y Prisma ejecuta los tests con `scripts/run-tests.mjs`, `typeorm` usa una base `sql.js` en proceso, y `mongoose` arranca `mongodb-memory-server`.
 
 | `--validation` | Notas |
 |---|---|
@@ -290,7 +291,8 @@ Ejecuta estos comandos dentro de un proyecto creado con `excli`.
 Tipos: `controller`, `service`, `route`, `model`, `middleware`, `schema`, `repository`, `viewmodel`, `view`, `spec`, `interface`, `class`, `resource`, `test`.
 
 - `schema` es un schema de validación en la librería elegida del proyecto.
-- `resource` crea repositorio, modelo, servicio, schema, controlador, rutas y un test de una sola vez, y monta las rutas en `src/app.ts`. Úsalo para añadir una funcionalidad completa. Un tipo suelto como `controller` crea solo ese archivo, así que usa `resource` cuando necesites que las piezas funcionen juntas.
+- `resource` crea repositorio, modelo, servicio, schema, controlador, rutas y un test de una sola vez, y monta las rutas en `src/app.ts`. Úsalo para añadir una funcionalidad completa.
+- **Los componentes sueltos son autosuficientes.** `excli g controller products` también crea el repositorio, el servicio y el schema que importa el controlador, así que el proyecto sigue pasando el typecheck. `excli g service users/profile` también crea el repositorio que usa. `excli g route things` también crea y monta la cadena del controlador. Los archivos simples como `middleware`, `view`, `model`, `repository`, `schema`, `test`, `interface` y `class` crean solo lo suyo. `excli g spec billing` crea `specs/billing/billing.spec.md`.
 
 ```sh
 excli g controller products
@@ -376,7 +378,29 @@ La capa `agents` escribe archivos según `--agents`:
 | `cursor` | `.cursor/rules/*.mdc` |
 | `copilot` | `.github/copilot-instructions.md` |
 
-El contenido describe el stack elegido, el mapa de carpetas, las reglas de nombres, los comandos exactos `excli g ...` para añadir cosas, los comandos de build, test y lint, y el flujo propio de la arquitectura (el ciclo SDD para `sdd`). A los agentes se les indica preferir el generador frente a escribir archivos a mano.
+`AGENTS.md` real generado (mvc, sin ORM, zod):
+
+```md
+# Project instructions
+
+Stack: Express ts, mvc, none, zod.
+
+## Folder map
+controllers, services, models, routes, schemas. Tests live in src/test/; generated API specifications live in specs/.
+
+## Naming
+Use lowercase kebab-case for names and paths. Resources use plural collection names, for example users or billing/invoices.
+
+## Generation
+Use npx excli g resource users for a complete route, controller, schema, test, and repository wiring. Available types: controller, service, route, model, middleware, schema, repository, viewmodel, view, spec, interface, class, resource, test. ...
+
+## Verify changes
+Run npm run typecheck, npm run build, and npm test. The example repository is in memory; persistence resets on restart.
+```
+
+El contenido está en inglés. La línea del stack, el mapa de carpetas, el comando del generador (`npx`, `pnpm dlx` o `bunx` según el gestor de paquetes) y los pasos de verificación cambian con tus elecciones. Con un ORM, la verificación también cubre `DATABASE_URL`, el script `db:*` y `docker compose up -d`. Un proyecto `sdd` añade una sección `## SDD workflow`: leer y actualizar el archivo correspondiente en `specs/`, escribir un test que falle en `src/test/`, implementar, y ejecutar typecheck, build y tests.
+
+`CLAUDE.md` apunta a `AGENTS.md` e indica a Claude Code que revise la especificación del recurso y los tests antes de editar, ejecute las comprobaciones documentadas y conserve los marcadores generados. La skill `.claude/skills/excli-dev/SKILL.md` lleva las mismas instrucciones del proyecto. Los archivos de Cursor y Copilot usan el mismo contenido. A los agentes se les indica preferir `excli g` frente a escribir archivos a mano.
 
 ### Skill de agente para este CLI
 
