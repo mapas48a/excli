@@ -16,6 +16,8 @@ That work is repetitive and easy to get wrong. Other ecosystems solved it: `nest
 
 ## Status
 
+Landing: https://excli-landing.vercel.app
+
 Version `0.1.0`, published on npm as [`@mapache47/excli`](https://www.npmjs.com/package/@mapache47/excli). Run it with `npx @mapache47/excli new my-api` (or `pnpm dlx` / `bunx`). The unscoped name `excli` is not available on npm because it is too similar to an existing package, so the package is scoped. The binary is still called `excli`.
 
 ## Requirements

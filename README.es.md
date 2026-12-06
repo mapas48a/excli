@@ -16,7 +16,9 @@ Ese trabajo es repetitivo y fácil de hacer mal. Otros ecosistemas ya lo resolvi
 
 ## Estado
 
-Versión `0.1.0`. Publicado en npm como [`@mapache47/excli`](https://www.npmjs.com/package/@mapache47/excli). Úsalo con `npx @mapache47/excli new my-api` (o `pnpm dlx` / `bunx`). El nombre `excli` sin scope no está disponible en npm por ser muy parecido a otro paquete, por eso lleva scope. El binario se sigue llamando `excli`.
+Versión `0.1.0`. Landing: https://excli-landing.vercel.app
+
+Publicado en npm como [`@mapache47/excli`](https://www.npmjs.com/package/@mapache47/excli). Úsalo con `npx @mapache47/excli new my-api` (o `pnpm dlx` / `bunx`). El nombre `excli` sin scope no está disponible en npm por ser muy parecido a otro paquete, por eso lleva scope. El binario se sigue llamando `excli`.
 
 ## Requisitos
 
