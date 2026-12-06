@@ -43,7 +43,7 @@ bun run cli --help
 bun run cli new my-api
 ```
 
-Use `bun run cli` in place of `excli` for every command in this document when you run from source.
+Use `bun run cli` in place of `excli` for every command in this document when you run from source. See [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup.
 
 ## Quick start
 
@@ -52,8 +52,10 @@ excli new my-api            # interactive wizard
 cd my-api
 npm run dev                 # or pnpm / bun; hot reload
 curl localhost:3000/health  # {"status":"ok"}
-excli g resource posts      # controller + service + route + model + schema + test
+excli g resource posts      # repository, model, service, schema, controller, routes, test
 ```
+
+When excli finishes, it prints next steps, including a hint for your package manager: `npx excli g controller products` (`pnpm dlx excli ...` with pnpm, `bunx excli ...` with bun).
 
 Run non-interactively with flags:
 
@@ -61,33 +63,49 @@ Run non-interactively with flags:
 excli new my-api --lang ts --arch mvc --orm prisma --validation zod --pm pnpm --yes
 ```
 
-Every command works without prompts when you pass flags. With `--yes`, excli uses defaults. If stdin is not a TTY, excli never prompts.
+### Wizard
+
+When stdin is a terminal and you did not pass `--yes`, `excli new` asks questions. It skips every question you already answered with a flag. The order is: project name (Enter for the current directory), template id (Enter for a custom setup), language, architecture, ORM, database (only when you chose an ORM), validation, package manager, agent files, install dependencies, initialize git.
+
+If you pick a template, the language, architecture, ORM and validation come from it. A flag that conflicts with the template is an error (`--template rest-mvc-js conflicts with --lang ts`).
+
+If stdin is not a terminal, excli never prompts and the project name is required.
 
 ## Commands
 
 ### `excli new <project-name>`
 
-Aliases: `init`, `create`. Creates the project in `./<project-name>`, or in the current directory when the name is `.`. It refuses to overwrite a non-empty directory unless you pass `--force`.
+Aliases: `init`, `create`. Creates the project in `./<project-name>`, or in the current directory when the name is `.`. It refuses to write into a non-empty directory unless you pass `--force`.
 
 | Flag | Values | Default |
 |---|---|---|
 | `--lang` | `ts`, `js` | `ts` |
+| `--module` | `esm`, `cjs` (JavaScript only); `--cjs` is a shortcut for `--module cjs` | `esm` |
 | `--arch` | `mvc`, `mvvm`, `sdd`, `layered` | `mvc` |
 | `--orm` | `none`, `prisma`, `drizzle`, `typeorm`, `mongoose` | `none` |
-| `--db` | `postgres`, `mysql`, `sqlite`, `mongodb` | per ORM |
+| `--db` | `postgres`, `mysql`, `sqlite`, `mongodb` | per ORM (see below) |
 | `--validation` | `none`, `zod`, `valibot`, `joi`, `class-validator` | `zod` |
 | `--pm` | `bun`, `pnpm`, `npm` | detected |
 | `--agents` | comma list of `agents-md`, `claude`, `cursor`, `copilot`, or `none` | `agents-md,claude` |
 | `--install` / `--no-install` | install dependencies after generating | install |
 | `--git` / `--no-git` | `git init` and a first commit | git |
-| `--template <id>` | skip the wizard and use a named preset | none |
-| `--force`, `--yes`, `--dry-run` | overwrite, use defaults, print without writing | off |
+| `--template <id>` | use a named preset (see `excli templates`) | none |
+| `--force`, `--yes`, `--dry-run` | overwrite, skip the wizard, print without writing | off |
 
-`--db` is validated against `--orm`, and each ORM has a sensible default. Invalid combinations are rejected with a message that explains why.
+The package manager is detected from `npm_config_user_agent`, then from lockfiles in the current directory, and falls back to `npm`. With `--dry-run`, excli prints `Would write ...` for every file and writes nothing. If the install or the git step fails, excli discards the incomplete project.
 
-The package manager is detected from `npm_config_user_agent`, then from lockfiles in the current directory, and falls back to `npm`.
+Invalid combinations are rejected with a message:
 
-After install, excli prints next steps. It also writes `excli.json` into the project with your choices, so later commands are exact.
+| Combination | Error |
+|---|---|
+| `--lang js` with `--orm typeorm` | `typeorm requires TypeScript` |
+| `--lang js` with `--validation class-validator` | `class-validator requires TypeScript` |
+| `--lang ts` with `--cjs` / `--module cjs` | `CommonJS output is supported only for JavaScript projects` |
+| `--orm none` with `--db <x>` | `A database cannot be selected when --orm is none` |
+| an ORM with an unsupported database | for example `typeorm does not support database mongodb` |
+| `--template <id>` with a conflicting flag | `--template <id> conflicts with --<flag> <value>` |
+
+`excli new` writes `excli.json` with your choices (`lang`, `arch`, `orm`, `validation`, `agents`, `sourceRoot`, `entry`, plus `db` when you chose an ORM), so later commands are exact.
 
 ### `excli new component <type> <name>`
 
@@ -106,21 +124,31 @@ See [Component generation](#component-generation).
 
 ### `excli templates`
 
-Aliases: `list`, `ls`. Lists presets and layer options. Use `--json` for machine-readable output.
+Aliases: `list`, `ls`. Lists templates (presets) and the layer options. Use `--json` for machine-readable output: `{ "templates": [{ id, name, description, tags, stack }], "layers": { lang, arch, orm, validation } }`.
 
-Presets are named combinations, for example `rest-mvc-ts-zod`, `rest-mvc-ts-prisma`, `rest-mvvm-ts-drizzle`, `rest-sdd-ts-zod`, `api-layered-ts-typeorm`, `rest-mvc-js` and `mongo-mvc-ts-mongoose`. Run `excli templates` for the authoritative list.
+Current templates: `api-layered-ts-typeorm`, `mongo-mvc-ts-mongoose`, `rest-mvc-js`, `rest-mvc-ts-prisma`, `rest-mvc-ts-zod`, `rest-mvvm-ts-drizzle`, `rest-sdd-ts-zod`. Run `excli templates` for the authoritative list.
 
 ```sh
 excli new my-api --template rest-mvc-ts-zod
 ```
 
+Templates are folders under `packages/cli/templates/<id>/index.ts`, discovered automatically. See [Adding a template](CONTRIBUTING.md#add-a-template-in-5-steps).
+
 ### `excli add <orm|validation|agents> [value]`
 
-Adds a layer to an existing project. It installs dependencies, writes files and updates `excli.json`. It is best effort and never destructive.
+Adds a layer to an existing Express project.
+
+| Command | Behavior |
+|---|---|
+| `excli add orm <prisma\|drizzle\|typeorm\|mongoose>` | Rewrites the example API layer (app, server, routes, models, controllers, repository) to use the ORM, updates `package.json` and `excli.json`, then installs dependencies. Because it rewrites files, it refuses to run without `--force`. `--dry-run` lists the files. |
+| `excli add validation none` | Updates `excli.json` only. |
+| `excli add validation <zod\|valibot\|joi\|class-validator>` | Refused: adding validation alone cannot wire the existing controller. Scaffold with `--validation` instead. |
+| `excli add agents <list>` | Writes the agent files (for example `cursor`) and merges them into `excli.json`. |
+
+The same language rules apply: `typeorm` and `class-validator` need TypeScript. If the ORM is already configured, excli prints `Already configured`.
 
 ```sh
-excli add orm prisma
-excli add validation zod
+excli add orm prisma --force
 excli add agents cursor
 ```
 
@@ -139,26 +167,96 @@ Reports detected project info and problems: language, package manager, architect
 
 ## Architectures
 
-All architectures include `src/app.ts` (a testable app factory), `src/server.ts` (listen), `src/index.ts` (entry and barrel), `src/config/env.ts` and `src/middlewares/{error,notFound}`.
+Every architecture includes `src/app.ts` (a testable app factory), `src/server.ts` (listen), `src/index.ts` (entry and barrel), `src/config/env.ts`, `src/middlewares/{error,notFound}`, `src/db/users.repository.ts` and one test in `src/test/`. The trees below come from real output of `excli new <name> --arch <arch> --yes` (TypeScript, no ORM, zod). Empty `.gitkeep` files are omitted.
 
-| `--arch` | Layout |
-|---|---|
-| `mvc` | `controllers/`, `models/`, `routes/`, optional thin `services/`. `views/` holds JSON serializers. Folder per component. |
-| `mvvm` | `models/` (domain and persistence), `viewmodels/` (response shape and logic, one per resource), `views/` (response presenters), thin `controllers/`, `routes/`. |
-| `sdd` | Spec-Driven Development. A `specs/` folder with a spec template and an example (`specs/users.spec.md`: purpose, endpoints, input and output schemas, acceptance criteria, edge cases). Code lives in `modules/<feature>/{controller,service,schema,routes,test}`. The generated `AGENTS.md` describes the loop: read spec, update spec, write failing test, implement, verify. |
-| `layered` | `domain/`, `application/` (use cases), `infrastructure/` (db, http), `interfaces/http/` (controllers, routes). |
+### `mvc`
+
+```
+src/
+├─ app.ts
+├─ index.ts
+├─ server.ts
+├─ config/env.ts
+├─ controllers/users/users.controller.ts
+├─ db/users.repository.ts
+├─ middlewares/{error,notFound}.ts
+├─ models/users/users.model.ts
+├─ routes/users/{users.routes.ts,user.schema.ts}
+├─ services/users/users.service.ts
+├─ test/app.test.ts
+└─ views/                          # JSON serializers go here
+```
+
+### `mvvm`
+
+```
+src/
+├─ app.ts  index.ts  server.ts
+├─ config/env.ts
+├─ controllers/users/users.controller.ts
+├─ db/users.repository.ts
+├─ middlewares/{error,notFound}.ts
+├─ models/users/users.model.ts
+├─ routes/users/{users.routes.ts,user.schema.ts}
+├─ test/app.test.ts
+├─ viewmodels/users/users.viewmodel.ts
+└─ views/users/users.view.ts
+```
+
+### `sdd`
+
+Spec-Driven Development. The project root also gets `spec.md`, `WORKFLOW.md` and `specs/users.spec.md`.
+
+```
+specs/users.spec.md
+spec.md
+WORKFLOW.md
+src/
+├─ app.ts  index.ts  server.ts
+├─ config/env.ts
+├─ db/users.repository.ts
+├─ middlewares/{error,notFound}.ts
+├─ modules/users/
+│  ├─ users.controller.ts
+│  ├─ users.routes.ts
+│  ├─ users.service.ts
+│  └─ user.schema.ts
+└─ test/app.test.ts
+```
+
+The generated `AGENTS.md` describes the loop: read spec, update spec, write failing test, implement, verify.
+
+### `layered`
+
+```
+src/
+├─ app.ts  index.ts  server.ts
+├─ application/list-users.ts
+├─ config/env.ts
+├─ db/users.repository.ts
+├─ domain/user.ts
+├─ infrastructure/users.repository.ts
+├─ interfaces/http/
+│  ├─ controllers/users.controller.ts
+│  └─ routes/{users.routes.ts,user.schema.ts}
+├─ middlewares/{error,notFound}.ts
+└─ test/app.test.ts
+```
 
 ## ORM and validation
 
-| `--orm` | What you get | Notes |
-|---|---|---|
-| `none` | No database layer | Default |
-| `prisma` | Schema, client and `db:*` scripts | SQLite default for zero setup |
-| `drizzle` | Schema and `drizzle-kit` config | SQLite via `better-sqlite3` or `libsql` by default |
-| `typeorm` | DataSource and entity, with decorators | TypeScript only; not combined with `mongodb` |
-| `mongoose` | Model and connection | MongoDB |
+| `--orm` | What you get | Supported `--db` | Default `--db` |
+|---|---|---|---|
+| `none` | In-memory example repository | none (a `--db` is rejected) | none |
+| `prisma` | Schema, `prisma.config.ts`, client, `scripts/prepare-test-db.mjs` | `postgres`, `mysql`, `sqlite`, `mongodb` | `sqlite` |
+| `drizzle` | Schema, `drizzle.config.ts` (`drizzle-kit`) | `postgres`, `mysql`, `sqlite` | `sqlite` |
+| `typeorm` | DataSource and entity with decorators | `postgres`, `mysql`, `sqlite` | `sqlite` |
+| `mongoose` | Model and connection | `mongodb` | `mongodb` |
 
-For `postgres`, `mysql` and `mongodb` choices, excli also writes `.env.example` and `docker-compose.yml`.
+- Every ORM project gets `.env.example` with `DATABASE_URL`. `postgres`, `mysql` and `mongodb` choices also get `docker-compose.yml`.
+- `prisma` and `drizzle` run migrations before `dev` through `predev` scripts (`prisma db push`, `drizzle-kit push`).
+- **JavaScript** supports `prisma`, `drizzle` and `mongoose`, in ESM and CommonJS. `typeorm` is TypeScript only and is rejected with `--lang js`.
+- **Tests** run with `node:test` through `tsx` (TypeScript) or `node --test` and need no external database: `prisma` and `drizzle` prepare a local test database with `scripts/prepare-test-db.mjs`, `typeorm` uses an in-process `sql.js` database, and `mongoose` starts `mongodb-memory-server`.
 
 | `--validation` | Notes |
 |---|---|
@@ -166,21 +264,24 @@ For `postgres`, `mysql` and `mongodb` choices, excli also writes `.env.example` 
 | `zod` | Default |
 | `valibot` | |
 | `joi` | |
-| `class-validator` | TypeScript only; rejected with `--lang js` |
+| `class-validator` | TypeScript only; rejected with `--lang js`. Adds `class-transformer` and `reflect-metadata`. |
 
 ## Generated project
 
-A generated project is meant to work out of the box:
+A generated project works out of the box:
 
-- `<pm> run dev` starts the server with hot reload.
-- `GET /health` returns `{ "status": "ok" }`.
+- `<pm> run dev` starts the server with hot reload (`tsx watch` for TypeScript).
+- `GET /health` returns `{ "status": "ok" }`, and the example `users` resource is wired end to end through your architecture, ORM and validation.
 - `<pm> run build` and `<pm> start` work (TypeScript).
-- An example resource (`users` or `items`) is wired end to end through your architecture, ORM and validation.
-- At least one passing test and a typecheck script are included.
+- `<pm> test` runs the included test, and `<pm> run typecheck` runs `tsc --noEmit` (TypeScript).
 
-Dependencies use caret ranges on the latest published versions.
+Dependencies use caret ranges on the latest published versions, kept in one `versions.ts` map in the CLI.
 
-Generation is layered composition: `base`, `lang`, `arch`, `orm`, `validation` and `agents` layers are merged by a small engine. File copy uses `{{var}}` interpolation, and `package.json` and `tsconfig.json` are JSON-merged.
+Generation is layered composition. `base`, `lang`, `arch`, `orm`, `validation` and `agents` layers are merged by a small engine, and templates can add overlay files on top. The layers live in `packages/cli/layers/`.
+
+### JavaScript module systems
+
+With `--lang js`, `--module esm` (default) produces ESM with `import`. `--module cjs` (or `--cjs`) produces CommonJS with `require` and `module.exports`. Later `excli g` commands detect which one the project uses.
 
 ## Component generation
 
@@ -189,28 +290,57 @@ Run these commands inside a project created by `excli`.
 Types: `controller`, `service`, `route`, `model`, `middleware`, `schema`, `repository`, `viewmodel`, `view`, `spec`, `interface`, `class`, `resource`, `test`.
 
 - `schema` is a validation schema in the project's chosen library.
-- `resource` creates controller, service, route, model, schema and test in one go.
+- `resource` creates repository, model, service, schema, controller, routes and a test in one go, and mounts the routes in `src/app.ts`. Use it to add a whole feature. A single type such as `controller` creates only that file, so run `resource` when you need the pieces to work together.
 
 ```sh
-excli g controller users
+excli g controller products
+excli new component controller --name orders
+excli g resource posts
 ```
 
-creates:
+`excli g resource posts` in an `mvc` project prints:
 
 ```
-src/controllers/users/
-├─ users.controller.ts
-└─ index.ts            # barrel
+Created src/repositories/posts/posts.repository.ts
+Created src/repositories/posts/index.ts
+Created src/models/posts/posts.model.ts
+Created src/models/posts/index.ts
+Created src/services/posts/posts.service.ts
+Created src/services/posts/index.ts
+Created src/routes/posts/posts.schema.ts
+Created src/routes/posts/index.ts
+Created src/controllers/posts/posts.controller.ts
+Created src/controllers/posts/index.ts
+Created src/routes/posts/posts.routes.ts
+Updated src/app.ts
+Created src/test/posts.test.ts
+Created src/test/index.ts
+```
+
+Every component folder gets an `index.ts` barrel. A barrel holds an `// excli:exports` block:
+
+```ts
+// src/controllers/products/index.ts
+// excli:exports
+export * from './products.controller.js';
+```
+
+In `src/app.ts`, the route wiring adds an import and a mount line above the `// excli:routes` marker:
+
+```ts
+import { postsRouter } from './routes/posts/posts.routes.js';
+app.use('/posts', postsRouter);
+// excli:routes
 ```
 
 How it behaves:
 
-- **Project detection.** excli finds the nearest `package.json` upward from the current directory. It detects Express, TypeScript or JavaScript, the module system (ESM or CommonJS), the package manager, the source root, the architecture, the validation library and the ORM. It reads `excli.json` first, then falls back to dependencies and folder heuristics.
+- **Project detection.** excli finds the nearest `package.json` upward from the current directory. It detects Express, TypeScript or JavaScript, the module system (ESM or CommonJS), the package manager, the source root, the architecture, the validation library and the ORM. It reads `excli.json` first, then falls back to dependencies and folder heuristics. Outside an Express project it stops with `No Express project detected`; `--force-detect` overrides that.
 - **Matching output.** TypeScript produces `.ts` with types. JavaScript ESM produces `.js` ESM. JavaScript CommonJS produces `.js` CommonJS.
-- **Folder per component.** Names are normalized: kebab-case for files, PascalCase for classes (`UsersController`), camelCase for variables. The layout follows the architecture. For example, in `sdd` the output is `src/modules/users/users.controller.ts`.
-- **Safe by default.** excli never overwrites an existing file unless you pass `--force`. It prints the files it creates and updates. `--dry-run` writes nothing.
-- **Options.** `--no-barrel` skips the barrel file. `--flat` skips the component folder. `--force` allows overwriting.
-- **Auto-wiring.** A route is mounted in the router index. A controller is exported from its folder barrel. Middleware is exported from its barrel. Edits are idempotent, so running twice does not duplicate lines. They use anchored text edits (for example `// excli:routes` marker comments in the generated project). If a marker is missing, excli prints a hint and continues.
+- **Folder per component.** Names are normalized: kebab-case for files, PascalCase for classes (`UsersController`), camelCase for variables. Nested names such as `users/profile` are allowed. The layout follows the architecture. For example, in `sdd` the output is `src/modules/users/users.controller.ts`.
+- **Safe by default.** excli never overwrites an existing file unless you pass `--force`. It prints the files it creates and updates. `--dry-run` prints `Would write ...` and writes nothing.
+- **Options.** `--no-barrel` skips the barrel file. `--flat` skips the component folder. `--force` allows overwriting. `--path <dir>` overrides the location. `--no-export` skips the entry export for `interface` and `class`. `--force-detect` skips the Express check.
+- **Auto-wiring.** Routes are mounted in `src/app.ts`, and components are exported from their folder barrels. Edits are idempotent, so running twice does not duplicate lines. They use anchored text edits (`// excli:routes` and `// excli:exports` markers in the generated project). If `src/app.ts` is missing, excli prints a `Hint:` line and continues.
 
 ## Entry auto-export
 
@@ -257,23 +387,26 @@ This repository includes a skill that teaches coding agents when and how to use 
 ```
 excli/
 ├─ packages/cli/     # the npm package "excli"
+│  ├─ src/           # cli/, modules/<name>/, shared/
+│  ├─ specs/         # one spec per module, with AC ids
+│  ├─ layers/        # base, lang, arch, orm, validation, agents
+│  └─ templates/     # one folder per template: templates/<id>/index.ts
 ├─ apps/landing/     # Astro landing page
 ├─ skills/excli/     # agent skill for using excli
+├─ CONTRIBUTING.md
 └─ docs/SPEC.md      # product and engineering spec
 ```
 
 ## Contributing
 
-Issues and pull requests are welcome at <https://github.com/mapas48a/excli>.
+Read [CONTRIBUTING.md](CONTRIBUTING.md). It covers the development setup with Bun, the TDD and spec rules, the module import rules, how to add a template or a layer, commit style and the pull request flow.
 
 ```sh
 git clone https://github.com/mapas48a/excli.git
 cd excli
 bun install
-bun test
+bun run test
 ```
-
-Develop, test and build with Bun. The published build runs on Node >= 20 and uses `node:` APIs only. Read [`docs/SPEC.md`](docs/SPEC.md) before you change behavior.
 
 ## License
 

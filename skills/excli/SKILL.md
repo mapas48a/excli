@@ -32,7 +32,7 @@ If the package is not published yet, use the source checkout: `git clone https:/
 
 ## Rules for agents
 
-1. Never rely on prompts. Pass every option as a flag and add `--yes`. With no TTY, excli never prompts, but flags make the result explicit.
+1. Never rely on the wizard. In a terminal, `excli new` prompts for anything you did not pass (name, template, language, architecture, ORM, database, validation, package manager, agents, install, git). Pass every option as a flag and add `--yes`. With no TTY, excli never prompts and the project name is required.
 2. Preview first with `--dry-run`. It prints what would be written and writes nothing.
 3. Do not use `--force` unless the user asked. Without it, excli refuses to overwrite files or a non-empty target directory.
 4. Read machine output with `--json`, not by parsing text.
@@ -45,8 +45,8 @@ excli templates --json     # presets and layer options
 excli doctor --json        # detected project info and problems
 ```
 
-- `templates --json`: use it to find valid preset ids for `--template` and the valid values for each layer. Do not guess preset names. Known examples include `rest-mvc-ts-zod`, `rest-mvc-ts-prisma`, `rest-mvvm-ts-drizzle`, `rest-sdd-ts-zod`, `api-layered-ts-typeorm`, `rest-mvc-js` and `mongo-mvc-ts-mongoose`, but the command is the source of truth.
-- `doctor --json`: run it inside a project before generating. It reports language, package manager, architecture, ORM, validation, entry file, Node and Bun versions, and problems. Fix reported problems first. If the language, architecture or entry is wrong, the generated files will be wrong too.
+- `templates --json`: returns `{ templates: [{ id, name, description, tags, stack: { lang, arch, orm, validation, db? } }], layers: { lang, arch, orm, validation } }`. Use it to find valid ids for `--template` and valid values for each layer. Do not guess ids. Current ids: `api-layered-ts-typeorm`, `mongo-mvc-ts-mongoose`, `rest-mvc-js`, `rest-mvc-ts-prisma`, `rest-mvc-ts-zod`, `rest-mvvm-ts-drizzle`, `rest-sdd-ts-zod`, but the command is the source of truth. A `--template` conflicts with `--lang`, `--arch`, `--orm`, `--validation` or `--db` flags that disagree with it.
+- `doctor --json`: run it inside a project before generating. It reports `isExpress`, `lang`, `module`, `arch`, `orm`, `validation`, `pm`, `sourceRoot`, `entry`, `node`, `bun` and `problems`. It exits non-zero when `problems` is not empty. Fix reported problems first. If the language, architecture or entry is wrong, the generated files will be wrong too.
 
 Inspect the keys of the JSON before you rely on them; do not assume field names.
 
@@ -59,9 +59,10 @@ excli new my-api --lang ts --arch mvc --orm none --validation zod --pm npm --yes
 | Flag | Values | Default |
 |---|---|---|
 | `--lang` | `ts`, `js` | `ts` |
+| `--module` | `esm`, `cjs` (JavaScript only; `--cjs` is a shortcut) | `esm` |
 | `--arch` | `mvc`, `mvvm`, `sdd`, `layered` | `mvc` |
 | `--orm` | `none`, `prisma`, `drizzle`, `typeorm`, `mongoose` | `none` |
-| `--db` | `postgres`, `mysql`, `sqlite`, `mongodb` | per ORM |
+| `--db` | `postgres`, `mysql`, `sqlite`, `mongodb` (needs an ORM) | `sqlite` for prisma/drizzle/typeorm, `mongodb` for mongoose |
 | `--validation` | `none`, `zod`, `valibot`, `joi`, `class-validator` | `zod` |
 | `--pm` | `bun`, `pnpm`, `npm` | detected |
 | `--agents` | `agents-md`, `claude`, `cursor`, `copilot` (comma list) or `none` | `agents-md,claude` |
@@ -87,8 +88,11 @@ excli new my-api --orm drizzle --db postgres --yes
 # MongoDB with Mongoose
 excli new my-api --orm mongoose --db mongodb --yes
 
-# Plain JavaScript, no ORM, Joi
+# Plain JavaScript (ESM), no ORM, Joi
 excli new my-api --lang js --validation joi --yes
+
+# JavaScript CommonJS with Prisma
+excli new my-api --lang js --module cjs --orm prisma --yes
 
 # Spec-driven project with all agent files
 excli new my-api --arch sdd --agents agents-md,claude,cursor,copilot --yes
@@ -97,13 +101,18 @@ excli new my-api --arch sdd --agents agents-md,claude,cursor,copilot --yes
 excli new my-api --yes --no-install --no-git
 ```
 
-Rejected combinations (the error explains them):
+Rejected combinations (exit code non-zero, message explains):
 
-- `typeorm` with `mongodb`. Use `mongoose` for MongoDB.
-- `class-validator` with `--lang js`.
-- `typeorm` with `--lang js` (TypeScript only).
+- `--orm typeorm` with `--lang js`: `typeorm requires TypeScript`. JavaScript supports `prisma`, `drizzle` and `mongoose`.
+- `--validation class-validator` with `--lang js`.
+- `--module cjs` or `--cjs` with `--lang ts`.
+- `--db` with `--orm none`.
+- An unsupported database for the ORM: `typeorm` and `drizzle` with `mongodb`; `mongoose` with anything but `mongodb`.
+- `--template <id>` together with a flag that contradicts the template.
 
-`--db` must fit the ORM. When you omit it, excli picks a default for the ORM.
+`--db` must fit the ORM. When you omit it, excli picks the default for the ORM.
+
+Tests in the generated project need no external database: prisma and drizzle prepare a local test database (`scripts/prepare-test-db.mjs`), typeorm uses `sql.js`, mongoose uses `mongodb-memory-server`. On success, excli prints next steps, ending with `npx excli g controller products` (`pnpm dlx` or `bunx` for those managers).
 
 The new project gets an `excli.json` with the chosen settings. Later commands read it, so keep it.
 
@@ -126,11 +135,11 @@ Types: `controller`, `service`, `route`, `model`, `middleware`, `schema`, `repos
 
 Notes:
 
-- Prefer `resource` when adding a whole feature. Use single types to fill gaps.
+- Prefer `resource` when adding a whole feature: it creates repository, model, service, schema, controller, routes and a test, mounts the route in `src/app.ts` and exports through barrels. Single types create only their own files and do not wire the other pieces, so run the typecheck after them.
 - Names are normalized: files kebab-case, classes PascalCase (`UsersController`), variables camelCase. Pass the plain name (`users`, `user-dto`).
-- Output is one folder per component, with an `index.ts` barrel. Example: `src/controllers/users/users.controller.ts`. In `sdd`: `src/modules/users/users.controller.ts`.
-- Flags: `--dry-run`, `--force`, `--no-barrel`, `--flat` (no folder), `--path <dir>` (for `interface` and `class`), `--no-export`.
-- Routes are mounted, and controllers and middleware are exported from their barrels, automatically. The edits are idempotent, so running the same command twice is safe.
+- Output is one folder per component, with an `index.ts` barrel (an `// excli:exports` block). Example: `src/controllers/users/users.controller.ts`. In `sdd`: `src/modules/users/users.controller.ts`.
+- Flags: `--dry-run`, `--force`, `--no-barrel`, `--flat` (no folder), `--path <dir>`, `--no-export` (for `interface` and `class`), `--force-detect` (skip the Express check).
+- Routes are mounted in `src/app.ts` and components are exported from their barrels automatically. The edits are idempotent, so running the same command twice is safe.
 - If excli prints a hint about a missing marker (such as `// excli:routes`), add the marker line back where the hint says, or make the one-line wiring edit by hand, then continue.
 - After generating, run the project's typecheck and tests.
 
@@ -146,12 +155,15 @@ Defaults: `src/interfaces/<name>/<name>.interface.ts` and `src/classes/<name>/<n
 ## Add a layer to an existing project
 
 ```sh
-excli add orm prisma
-excli add validation zod
+excli add orm prisma --force
 excli add agents cursor
+excli add validation none
 ```
 
-Best effort and non-destructive. It installs dependencies, writes files and updates `excli.json`. Review `git diff` afterward.
+- `add orm <prisma|drizzle|typeorm|mongoose>` rewrites the example API layer (app, server, routes, models, controllers, repository), updates `package.json` and `excli.json`, and installs dependencies. It refuses without `--force`. Preview with `--dry-run`. Do not run it on a project with hand-written code in those files.
+- `add validation <lib>` is refused (it cannot wire the existing controller). Choose validation at `excli new --validation`. Only `add validation none` works.
+- `add agents <list>` writes the agent files and merges them into `excli.json`.
+- `typeorm` and `class-validator` need TypeScript. Review `git diff` afterward.
 
 ## Spec-driven workflow (`--arch sdd`)
 
@@ -165,7 +177,7 @@ For every change:
 4. Implement the code. Create files with `excli g ...`, then fill them in.
 5. Verify: run tests, typecheck and build until they pass.
 
-Start a new feature with `excli g spec <feature>` and `excli g resource <feature>`, then follow the loop. Never implement before the spec and a failing test exist.
+Start a new feature with `excli g spec <feature>` (creates `specs/<feature>/<feature>.spec.md`) and `excli g resource <feature>`, then follow the loop. Never implement before the spec and a failing test exist.
 
 ## Generated project facts
 
@@ -184,6 +196,9 @@ Start a new feature with `excli g spec <feature>` and `excli g resource <feature
 | File already exists | excli never overwrites. Review the file; use `--force` only when told to. |
 | Wiring hint printed, marker missing | The `// excli:routes` or `// excli:exports` marker was removed. Restore it, rerun, or edit one line by hand. |
 | Import path errors (`.js` extension) | NodeNext ESM TypeScript needs `./x.js` specifiers. excli follows the project's module system; confirm with `doctor`, and do not hand-edit specifiers to a different style. |
+| `add validation <lib>` refused | By design. Scaffold with `--validation`, or add the library and schema by hand with `excli g schema <name>`. |
+| `add orm` refuses | It rewrites files. Rerun with `--force` after checking `--dry-run`. |
+| Typecheck fails after a lone `g controller` | The controller expects pieces that `g resource` creates. Use `excli g resource <name>`, or generate the missing pieces. |
 | Wrong architecture layout | `excli.json` `arch` decides it. Check that file instead of guessing. |
 | Command not found | Use `npx excli`, or `bun run cli` from a source checkout. |
 | Node version error | Needs Node >= 20. |
