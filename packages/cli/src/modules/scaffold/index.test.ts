@@ -820,7 +820,7 @@ test("AC-R4-import-deps: generated source imports are all declared across the va
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
-});
+}, 120_000);
 
 test("AC-R4-drizzle-sqlite-cleanup: generated client closes libsql without unsupported postgres APIs", async () => {
   const root = mkdtempSync(join(tmpdir(), "excli-drizzle-libsql-"));

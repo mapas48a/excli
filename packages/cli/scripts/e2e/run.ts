@@ -13,6 +13,11 @@ import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import type { Combo, PackageManager } from "./matrix.js";
+import {
+  cachedNodeModules as cachedNodeModulesIn,
+  exists,
+  installCachedNodeModules,
+} from "./dependency-cache.js";
 
 export type RunOptions = {
   full: boolean;
@@ -122,119 +127,18 @@ function packageManagerCommand(
   return run("bun", [...args, ...cacheArgs], cwd, env);
 }
 
-function packageHash(
+const cachedNodeModules = (
   project: string,
   pm: PackageManager,
   production = false,
-): string {
-  const pkg = JSON.parse(
-    readFileSync(join(project, "package.json"), "utf8"),
-  ) as Record<string, unknown>;
-  const input = JSON.stringify({
-    dependencies: pkg.dependencies,
-    devDependencies: production ? undefined : pkg.devDependencies,
-    pm,
-    lockfile:
-      pm === "pnpm"
-        ? readFileSync(join(project, "pnpm-workspace.yaml"), "utf8")
-        : "default",
+): Promise<string> =>
+  cachedNodeModulesIn(project, pm, {
+    cacheRoot,
+    memo: packageCaches,
     production,
+    install: (manager, args, cwd) => packageManagerCommand(manager, args, cwd),
   });
-  return createHash("sha256").update(input).digest("hex");
-}
 
-function cachedPackagesAreComplete(project: string, cache: string): boolean {
-  const pkg = JSON.parse(
-    readFileSync(join(project, "package.json"), "utf8"),
-  ) as {
-    dependencies?: Record<string, string>;
-    devDependencies?: Record<string, string>;
-  };
-  const required = [
-    ...Object.keys(pkg.dependencies || {}),
-    ...Object.keys(pkg.devDependencies || {}),
-  ];
-  if (
-    !required.every((name) =>
-      exists(join(cache, "node_modules", ...name.split("/"), "package.json")),
-    )
-  )
-    return false;
-  const schemaFile = join(project, "prisma/schema.prisma");
-  if (exists(schemaFile)) {
-    const schema = readFileSync(schemaFile, "utf8");
-    if (
-      schema.includes('output = "../src/generated/prisma"') &&
-      !exists(join(cache, "src/generated/prisma/client.ts"))
-    )
-      return false;
-  }
-  return true;
-}
-
-async function cachedNodeModules(
-  project: string,
-  pm: PackageManager,
-  production = false,
-): Promise<string> {
-  const key = packageHash(project, pm, production);
-  const prior = packageCaches.get(key);
-  if (prior) return prior;
-  const preparing = (async () => {
-    const cache = join(cacheRoot, key);
-    mkdirSync(cache, { recursive: true });
-    if (cachedPackagesAreComplete(project, cache)) return cache;
-    rmSync(join(cache, "node_modules"), { recursive: true, force: true });
-    cpSync(join(project, "package.json"), join(cache, "package.json"));
-    const workspace = join(project, "pnpm-workspace.yaml");
-    if (exists(workspace))
-      cpSync(workspace, join(cache, "pnpm-workspace.yaml"));
-    const prismaFolder = join(project, "prisma");
-    if (exists(prismaFolder))
-      cpSync(prismaFolder, join(cache, "prisma"), { recursive: true });
-    const prismaConfig = join(project, "prisma.config.ts");
-    if (exists(prismaConfig))
-      cpSync(prismaConfig, join(cache, "prisma.config.ts"));
-    const args =
-      pm === "npm"
-        ? production
-          ? ["install", "--omit=dev", "--no-audit", "--no-fund"]
-          : ["install", "--no-audit", "--no-fund"]
-        : pm === "pnpm"
-          ? production
-            ? ["install", "--prod", "--no-frozen-lockfile"]
-            : ["install", "--no-frozen-lockfile"]
-          : production
-            ? ["install", "--production"]
-            : ["install"];
-    await packageManagerCommand(pm, args, cache);
-    return cache;
-  })();
-  packageCaches.set(key, preparing);
-  return preparing;
-}
-
-function exists(path: string): boolean {
-  try {
-    statSync(path);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function installCachedNodeModules(project: string, cache: string): void {
-  const source = join(cache, "node_modules");
-  const target = join(project, "node_modules");
-  rmSync(target, { recursive: true, force: true });
-  mkdirSync(project, { recursive: true });
-  runSync("cp", ["-al", source, target], project);
-  const generated = join(cache, "src/generated/prisma");
-  if (exists(generated))
-    cpSync(generated, join(project, "src/generated/prisma"), {
-      recursive: true,
-    });
-}
 
 function readFiles(root: string): string[] {
   const files: string[] = [];
