@@ -16,7 +16,7 @@ That work is repetitive and easy to get wrong. Other ecosystems solved it: `nest
 
 ## Status
 
-Version `0.1.0`. The package is **not published to npm yet**. Today, install from source (see [Install](#install)). After the first publish, `npx @mapache47/excli new my-api` (or `pnpm dlx` / `bunx`) is the intended usage.
+Version `0.1.0`, published on npm as [`@mapache47/excli`](https://www.npmjs.com/package/@mapache47/excli). Run it with `npx @mapache47/excli new my-api` (or `pnpm dlx` / `bunx`). The unscoped name `excli` is not available on npm because it is too similar to an existing package, so the package is scoped. The binary is still called `excli`.
 
 ## Requirements
 
@@ -25,9 +25,9 @@ Version `0.1.0`. The package is **not published to npm yet**. Today, install fro
 
 ## Install
 
-The package is not published to npm yet. Until it is, use one of the two methods below. The `npx` form is the intended usage after the first publish.
+Use `npx` (or your package manager's equivalent) with no install, or install globally. You can also run from source.
 
-### With `npx` (once published)
+### With `npx`
 
 ```sh
 npx @mapache47/excli new my-api
@@ -35,7 +35,14 @@ pnpm dlx @mapache47/excli new my-api
 bunx @mapache47/excli new my-api
 ```
 
-A global install also works after publishing. The binary is `excli`, with the alias `exc`.
+Global install, then use the short binary:
+
+```sh
+npm i -g @mapache47/excli   # or: pnpm add -g / bun add -g
+excli new my-api
+```
+
+The binary is `excli`, with the alias `exc`. The `excli` commands in the rest of this document assume a global install; otherwise prefix them with `npx @mapache47/excli`.
 
 ### From source
 

@@ -28,7 +28,7 @@ npx @mapache47/excli --version        # or: pnpm dlx @mapache47/excli / bunx @ma
 bun run cli --version      # from a source checkout of the excli repo
 ```
 
-If the package is not published yet, use the source checkout: `git clone https://github.com/mapas48a/excli`, `bun install`, then `bun run cli <args>`.
+The package is on npm as `@mapache47/excli` (binary `excli`). To work from the source checkout instead: `git clone https://github.com/mapas48a/excli`, `bun install`, then `bun run cli <args>`.
 
 ## Rules for agents
 
