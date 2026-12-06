@@ -24,7 +24,11 @@ export function addExport(content:string,spec:string,module:'esm'|'cjs'):string{
 }
 export function routeWiring(content:string,importLine:string,mountLine:string):string|undefined{
  const marker='// excli:routes';if(!content.includes(marker))return;
- const ending=content.includes('\r\n')?'\r\n':'\n';let out=content;if(!out.includes(importLine))out=out.replace(marker,`${importLine}${ending}${marker}`);
+ const ending=content.includes('\r\n')?'\r\n':'\n';let out=content;if(!out.includes(importLine)){
+  const lines=out.split(/\r?\n/);let lastImport=-1;
+  for(let index=0;index<lines.length;index++){if(/^\s*(import\s|const\s+\{.*\}\s*=\s*require\()/.test(lines[index]!))lastImport=index;else if(lastImport>=0&&lines[index]!.trim()!=='')break;}
+  lines.splice(lastImport+1,0,importLine);out=lines.join(ending);
+ }
  if(!out.includes(mountLine))out=out.replace(marker,`${mountLine}${ending}${marker}`);return out;
 }
 export function entryPath(root:string,entry:string):string{return join(root,entry);}

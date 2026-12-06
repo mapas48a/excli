@@ -1,11 +1,9 @@
 # CLI e2e verification
 
-All 60 package-manager and stack combinations passed. Each run installed the packed CLI, scaffolded with the selected language, architecture, ORM, validation, and module style, installed dependencies through the selected project package manager (pnpm 12 cannot add a local tarball, so that runner used npm for the CLI tarball and pnpm for the scaffold), ran tests, built, typechecked, booted the API, and checked HTTP behavior. ORM cases verified POST/GET persistence and the same created record after a server restart; component generation then added resources and verified their tests and typecheck.
+60/60 package-manager and stack combinations passed. Every combination used the packed CLI, installed the scaffold using its selected package manager, ran generated tests before and after component generation, typechecked, built, and exercised HTTP routes. ORM combinations POSTed a user, verified it on subsequent GET requests, restarted the server, then verified the same record remained in the database. Generated TypeScript and JavaScript sources were scanned for lines over 120 columns.
 
-The readability scan covered CLI-authored TypeScript and JavaScript files, including component output, and excluded dependencies and Prisma's generated client. Prisma's generator emits a 123-column line in its own client file, which is outside excli's generated templates.
-
-| Package manager | Stack combo | Result |
-| --- | --- | --- |
+| Package manager | Stack combo | Result | Details |
+| --- | --- | --- | --- |
 | npm | rest-mvc-ts-zod | PASS |
 | npm | rest-mvvm-ts-prisma | PASS |
 | npm | rest-sdd-ts-drizzle-valibot | PASS |

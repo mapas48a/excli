@@ -1,8 +1,10 @@
 import { expect, test } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { generateComponent, componentPath } from './index.js';
+import { scaffold } from '../scaffold/index.js';
 
 function project(root: string, arch = 'mvc', module: 'esm' | 'cjs' = 'esm', validation = 'none') {
   mkdirSync(join(root, 'src'), { recursive: true });
@@ -13,6 +15,95 @@ function project(root: string, arch = 'mvc', module: 'esm' | 'cjs' = 'esm', vali
 }
 
 const options = { force: false, dryRun: false, flat: false, noBarrel: false, noExport: false };
+
+function assertLocalImportsExist(root: string): void {
+  for (const entry of readdirSync(join(root, 'src'), { recursive: true })) {
+    const file = join(root, 'src', String(entry));
+    if (!statSync(file).isFile() || !/\.(?:ts|js)$/.test(file)) continue;
+    const source = readFileSync(file, 'utf8');
+    const imports = /(?:from\s+|import\s*|require\s*\()\s*['"](\.{1,2}\/[^'"]+)['"]/g;
+    for (const match of source.matchAll(imports)) {
+      const target = resolve(dirname(file), match[1]!);
+      const candidates = /\.js$/.test(target)
+        ? [target.replace(/\.js$/, '.ts'), target]
+        : /\.ts$/.test(target)
+          ? [target]
+          : [target, `${target}.ts`, `${target}.js`, join(target, 'index.ts'), join(target, 'index.js')];
+      expect(candidates.some(existsSync), `${file} imports missing ${match[1]}`).toBe(true);
+    }
+  }
+}
+
+async function freshComponentCheck(type: string, arch: string, lang: 'ts' | 'js', flat = false): Promise<void> {
+  const parent = mkdtempSync(join(tmpdir(), 'excli-standalone-component-'));
+  const root = join(parent, 'project');
+  try {
+    await scaffold(root, {
+      lang,
+      arch: arch as 'mvc' | 'mvvm' | 'sdd' | 'layered',
+      orm: 'none', db: '', validation: 'none', pm: 'npm', agents: ['none'],
+      cjs: false, force: false, dryRun: false, install: false, git: false,
+    });
+    symlinkSync(join(import.meta.dir, '../../../node_modules'), join(root, 'node_modules'), 'dir');
+    const detection = {
+      root, hasPackage: true, isExpress: true, lang, module: 'esm' as const,
+      arch, orm: 'none', validation: 'none', pm: 'npm' as const,
+      sourceRoot: 'src', entry: `src/index.${lang}`, db: '',
+    };
+    if (type === 'interface' && lang === 'js') {
+      await expect(generateComponent(type, 'users/profile', detection, { ...options, flat })).rejects.toThrow('require a TypeScript project');
+      return;
+    }
+    await generateComponent(type, 'users/profile', detection, { ...options, flat });
+    assertLocalImportsExist(root);
+    if (lang === 'ts') {
+      writeFileSync(join(root, 'src/excli-test-types.d.ts'), `
+declare module 'express' {
+  export interface Request { body: any; headers: Record<string, any>; }
+  export interface Response { status(code: number): Response; json(value: any): Response; }
+  export type RequestHandler = (req: Request, res: Response, next: () => void) => unknown;
+  export type ErrorRequestHandler = (error: unknown, req: Request, res: Response, next: () => void) => unknown;
+  export function Router(): any;
+  interface App {
+    use(...args: any[]): any;
+    get(path: string, handler: (req: Request, res: Response) => unknown): any;
+    listen(port?: number, callback?: () => void): any;
+  }
+  interface ExpressFactory { (): App; json(): any; }
+  const express: ExpressFactory;
+  export default express;
+}
+declare const process: { env: Record<string, string | undefined>; exitCode?: number };
+declare module 'node:crypto' { export function randomUUID(): string; }
+declare module 'node:test' { export function test(name: string, fn: () => unknown): void; }
+declare module 'node:assert/strict' {
+  const assert: { equal(actual: unknown, expected: unknown, message?: string): void; deepEqual(actual: unknown, expected: unknown, message?: string): void; ok(value: unknown, message?: string): void };
+  export default assert;
+}
+declare module 'node:http' {
+  export interface Server {
+    close(callback?: (error?: Error) => void): void;
+    once(event: string, listener: () => void): this;
+    address(): string | null | { port: number };
+  }
+}
+`);
+      const tsc = join(import.meta.dir, '../../../node_modules/typescript/bin/tsc');
+      const result = spawnSync('node', [tsc, '--noEmit', '--pretty', 'false', '--typeRoots', join(import.meta.dir, '../../../node_modules/@types')], { cwd: root, encoding: 'utf8' });
+      expect(result.status, `${arch}/${lang}/${type}${flat ? '/flat' : ''}: ${result.stdout}\n${result.stderr}`).toBe(0);
+    } else {
+      for (const entry of readdirSync(join(root, 'src'), { recursive: true })) {
+        const file = join(root, 'src', String(entry));
+        if (statSync(file).isFile() && file.endsWith('.js')) {
+          const result = spawnSync('node', ['--check', file], { cwd: root, encoding: 'utf8' });
+          expect(result.status, `${arch}/${lang}/${type}${flat ? '/flat' : ''}: ${result.stderr}`).toBe(0);
+        }
+      }
+    }
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
+  }
+}
 
 test('AC-generate-01: uses nested folder-per-component paths', () => {
   expect(componentPath('mvc', 'controller', 'users/profile', 'src', 'ts')).toContain('users/profile');
@@ -126,10 +217,65 @@ test('AC-generate-10: resource uses configured ORM and validation schema', async
     const d = { ...project(root, 'layered', 'esm', 'zod'), orm: 'prisma' };
     mkdirSync(join(root, 'prisma'), { recursive: true });
     writeFileSync(join(root, 'prisma/schema.prisma'), 'model User { id String @id name String }\n');
+    mkdirSync(join(root, 'src/infrastructure/db'), { recursive: true });
+    writeFileSync(join(root, 'src/infrastructure/db/client.ts'), 'export const prisma={post:{}};\n');
     await generateComponent('resource', 'posts', d, options);
-    expect(readFileSync(join(root, 'src/infrastructure/repositories/posts/posts.repository.ts'), 'utf8')).toContain(').post');
-    expect(readFileSync(join(root, 'src/interfaces/http/controllers/posts/posts.controller.ts'), 'utf8')).toContain("from '../../routes/posts/posts.schema.js'");
+    await generateComponent('test', 'posts', d, { ...options, force: true });
+    const repository = readFileSync(join(root, 'src/infrastructure/repositories/posts/posts.repository.ts'), 'utf8');
+    expect(repository).toContain('prisma.post');
+    expect(repository).not.toContain('as any');
+    assertLocalImportsExist(root);
+    expect(readFileSync(join(root, 'src/interfaces/http/controllers/posts/posts.controller.ts'), 'utf8')).toContain("from '../../schemas/posts/posts.schema.js'");
     expect(readFileSync(join(root, 'src/interfaces/http/routes/posts/posts.routes.ts'), 'utf8')).toContain('postsRouter');
     expect(readFileSync(join(root, 'prisma/schema.prisma'), 'utf8')).toContain('model Post');
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('AC-generate-11: every standalone component resolves imports and checks in every architecture/language', async () => {
+  const types = ['controller', 'service', 'route', 'model', 'middleware', 'schema', 'repository', 'viewmodel', 'view', 'spec', 'interface', 'class', 'resource', 'test'];
+  for (const arch of ['mvc', 'mvvm', 'sdd', 'layered']) {
+    for (const lang of ['ts', 'js'] as const) {
+      for (const type of types) await freshComponentCheck(type, arch, lang);
+      await freshComponentCheck('service', arch, lang, true);
+    }
+  }
+}, 120_000);
+
+test('AC-generate-12: spec output has no source barrel', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'excli-spec-layout-'));
+  try {
+    await generateComponent('spec', 'billing', project(root), options);
+    expect(existsSync(join(root, 'specs/billing/billing.spec.md'))).toBe(true);
+    expect(existsSync(join(root, 'specs/billing/index.ts'))).toBe(false);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('AC-generate-R3-2: multiple SDD resource tests typecheck without a test barrel', async () => {
+  const parent = mkdtempSync(join(tmpdir(), 'excli-sdd-tests-'));
+  const root = join(parent, 'project');
+  try {
+    await scaffold(root, { lang: 'ts', arch: 'sdd', orm: 'none', db: '', validation: 'none', pm: 'npm', agents: ['none'], cjs: false, force: false, dryRun: false, install: false, git: false });
+    symlinkSync(join(import.meta.dir, '../../../node_modules'), join(root, 'node_modules'), 'dir');
+    const detection = { root, hasPackage: true, isExpress: true, lang: 'ts' as const, module: 'esm' as const, arch: 'sdd', orm: 'none', validation: 'none', pm: 'npm' as const, sourceRoot: 'src', entry: 'src/index.ts', db: '' };
+    await generateComponent('resource', 'posts', detection, options);
+    await generateComponent('resource', 'comments', detection, options);
+    expect(existsSync(join(root, 'src/test/index.ts'))).toBe(false);
+    writeFileSync(join(root, 'src/excli-test-types.d.ts'), `
+declare module 'express' {
+  export interface Request { body: any; headers: Record<string, any>; }
+  export interface Response { status(code: number): Response; json(value: any): Response; }
+  export type RequestHandler = (...args: any[]) => any;
+  export type ErrorRequestHandler = (...args: any[]) => any;
+  export function Router(): any;
+  interface App { use(...args: any[]): any; get(path: string, handler: (req: Request, res: Response) => unknown): any; listen(port?: number, callback?: () => void): any; }
+  interface ExpressFactory { (): App; json(): any; }
+  const express: ExpressFactory;
+  export default express;
+}
+`);
+    writeFileSync(join(root, 'tsconfig.tests.json'), JSON.stringify({ extends: './tsconfig.json', compilerOptions: { rootDir: 'src', noEmit: true, types: ['node'] }, include: ['src/**/*.ts'], exclude: [] }));
+    const tsc = join(import.meta.dir, '../../../node_modules/typescript/bin/tsc');
+    const result = spawnSync('node', [tsc, '--project', 'tsconfig.tests.json', '--pretty', 'false', '--typeRoots', join(import.meta.dir, '../../../node_modules/@types')], { cwd: root, encoding: 'utf8' });
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+  } finally { rmSync(parent, { recursive: true, force: true }); }
 });
