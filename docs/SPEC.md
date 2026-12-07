@@ -25,7 +25,7 @@ Each worker edits ONLY its own directory. Nobody commits; the coordinator commit
 
 - Language: TypeScript, ESM. Develop, test and build with **Bun** (`bun test`, `bun build`).
 - The published artifact MUST run on **Node >= 20** with **npm, pnpm and bun**:
-  `npx excli`, `pnpm dlx excli`, `bunx excli`, plus global install. Build to `packages/cli/dist/index.js`
+  `npx @mapache47/excli`, `pnpm dlx @mapache47/excli`, `bunx @mapache47/excli`, plus global install. Build to `packages/cli/dist/index.js`
   with a `#!/usr/bin/env node` shebang. The built file must not use `Bun.*` APIs. Use `node:` APIs only at runtime.
 - `bin`: `excli` (alias `exc`). `files` includes `dist` and `templates`.
 - Templates are plain files on disk under `packages/cli/templates/` (so they can be read, diffed and reviewed). Do not embed them into one giant string.

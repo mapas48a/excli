@@ -16,7 +16,9 @@ That work is repetitive and easy to get wrong. Other ecosystems solved it: `nest
 
 ## Status
 
-Version `0.1.0`. The package is **not published to npm yet**. Today, install from source (see [Install](#install)). After the first publish, `npx excli new my-api` (or `pnpm dlx` / `bunx`) is the intended usage.
+Landing: https://excli-landing.vercel.app
+
+Version `0.1.0`, published on npm as [`@mapache47/excli`](https://www.npmjs.com/package/@mapache47/excli). Run it with `npx @mapache47/excli new my-api` (or `pnpm dlx` / `bunx`). The unscoped name `excli` is not available on npm because it is too similar to an existing package, so the package is scoped. The binary is still called `excli`.
 
 ## Requirements
 
@@ -25,17 +27,24 @@ Version `0.1.0`. The package is **not published to npm yet**. Today, install fro
 
 ## Install
 
-The package is not published to npm yet. Until it is, use one of the two methods below. The `npx` form is the intended usage after the first publish.
+Use `npx` (or your package manager's equivalent) with no install, or install globally. You can also run from source.
 
-### With `npx` (once published)
+### With `npx`
 
 ```sh
-npx excli new my-api
-pnpm dlx excli new my-api
-bunx excli new my-api
+npx @mapache47/excli new my-api
+pnpm dlx @mapache47/excli new my-api
+bunx @mapache47/excli new my-api
 ```
 
-A global install also works after publishing. The binary is `excli`, with the alias `exc`.
+Global install, then use the short binary:
+
+```sh
+npm i -g @mapache47/excli   # or: pnpm add -g / bun add -g
+excli new my-api
+```
+
+The binary is `excli`, with the alias `exc`. The `excli` commands in the rest of this document assume a global install; otherwise prefix them with `npx @mapache47/excli`.
 
 ### From source
 
@@ -59,7 +68,7 @@ curl localhost:3000/health  # {"status":"ok"}
 excli g resource posts      # repository, model, service, schema, controller, routes, test
 ```
 
-When excli finishes, it prints next steps, including a hint for your package manager: `npx excli g resource products` (`pnpm dlx excli ...` with pnpm, `bunx excli ...` with bun).
+When excli finishes, it prints next steps, including a hint for your package manager: `npx @mapache47/excli g resource products` (`pnpm dlx @mapache47/excli ...` with pnpm, `bunx @mapache47/excli ...` with bun).
 
 Run non-interactively with flags:
 
@@ -427,7 +436,7 @@ Use lowercase kebab-case for names and paths. Resources use plural collection na
 
 ## Generation
 
-Use npx excli g resource users for a complete route, controller, schema, test, and repository wiring. Available types: controller, service, route, model, middleware, schema, repository, viewmodel, view, spec, interface, class, resource, test. Use npx excli g interface user-dto and npx excli g class mailer for standalone types; they are exported from the package entry. Use npx excli g spec users for the specification.
+Use npx @mapache47/excli g resource users for a complete route, controller, schema, test, and repository wiring. Available types: controller, service, route, model, middleware, schema, repository, viewmodel, view, spec, interface, class, resource, test. Use npx @mapache47/excli g interface user-dto and npx @mapache47/excli g class mailer for standalone types; they are exported from the package entry. Use npx @mapache47/excli g spec users for the specification.
 
 ## Verify changes
 
@@ -482,6 +491,8 @@ excli/
 `apps/landing` is the project's landing page, a static [Astro](https://astro.build) site. Run it from the repository root with `bun run --cwd apps/landing dev`, or build it with `bun run --cwd apps/landing build`. Its own [README](apps/landing/README.md) lists the commands and structure.
 
 ## Contributing
+
+Spanish documentation by topic: [docs/es](docs/es/README.md).
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md). It covers the development setup with Bun, the TDD and spec rules, the module import rules, how to add a template or a layer, commit style and the pull request flow.
 

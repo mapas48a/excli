@@ -1,9 +1,9 @@
 import type { InstallCommand } from './types';
 
 export const installCommands: InstallCommand[] = [
-  { id: 'npm', logo: 'npm', label: 'npx', command: 'npx excli new my-api' },
-  { id: 'pnpm', logo: 'pnpm', label: 'pnpm dlx', command: 'pnpm dlx excli new my-api' },
-  { id: 'bun', logo: 'bun', label: 'bunx', command: 'bunx excli new my-api' },
+  { id: 'npm', logo: 'npm', label: 'npx', command: 'npx @mapache47/excli new my-api' },
+  { id: 'pnpm', logo: 'pnpm', label: 'pnpm dlx', command: 'pnpm dlx @mapache47/excli new my-api' },
+  { id: 'bun', logo: 'bun', label: 'bunx', command: 'bunx @mapache47/excli new my-api' },
 ];
 
 export const install = {

@@ -1,7 +1,29 @@
 {
-  "name": "excli",
+  "name": "@mapache47/excli",
   "version": "0.1.0",
   "description": "Scaffold and generate Express.js projects",
+  "license": "MIT",
+  "keywords": [
+    "express",
+    "scaffold",
+    "cli",
+    "generator",
+    "typescript",
+    "nest",
+    "mvc",
+    "prisma",
+    "drizzle",
+    "zod"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mapas48a/excli.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/mapas48a/excli#readme",
+  "bugs": {
+    "url": "https://github.com/mapas48a/excli/issues"
+  },
   "type": "module",
   "bin": {
     "excli": "dist/index.js",
@@ -23,11 +45,15 @@
     "typecheck": "tsc --noEmit",
     "e2e": "bun run scripts/e2e.ts",
     "pack:smoke": "bun run scripts/pack-smoke.ts",
-    "check:templates": "bun run scripts/generate-template-manifest.ts --check"
+    "check:templates": "bun run scripts/generate-template-manifest.ts --check",
+    "prepack": "cp ../../README.md README.md && cp ../../LICENSE LICENSE"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
     "prettier": "^3.10.2",
     "typescript": "^7.0.2"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

@@ -16,7 +16,9 @@ Ese trabajo es repetitivo y fácil de hacer mal. Otros ecosistemas ya lo resolvi
 
 ## Estado
 
-Versión `0.1.0`. El paquete **todavía no está publicado en npm**. Por ahora, instala desde el código fuente (ver [Instalación](#instalación)). Tras la primera publicación, el uso previsto es `npx excli new my-api` (o `pnpm dlx` / `bunx`).
+Versión `0.1.0`. Landing: https://excli-landing.vercel.app
+
+Publicado en npm como [`@mapache47/excli`](https://www.npmjs.com/package/@mapache47/excli). Úsalo con `npx @mapache47/excli new my-api` (o `pnpm dlx` / `bunx`). El nombre `excli` sin scope no está disponible en npm por ser muy parecido a otro paquete, por eso lleva scope. El binario se sigue llamando `excli`.
 
 ## Requisitos
 
@@ -25,17 +27,24 @@ Versión `0.1.0`. El paquete **todavía no está publicado en npm**. Por ahora, 
 
 ## Instalación
 
-El paquete todavía no está publicado en npm. Mientras tanto, usa uno de los dos métodos de abajo. La forma con `npx` es el uso previsto después de la primera publicación.
+Usa `npx` (o el equivalente de tu gestor) sin instalar, instala globalmente, o ejecuta desde el código fuente.
 
-### Con `npx` (cuando se publique)
+### Con `npx`
 
 ```sh
-npx excli new my-api
-pnpm dlx excli new my-api
-bunx excli new my-api
+npx @mapache47/excli new my-api
+pnpm dlx @mapache47/excli new my-api
+bunx @mapache47/excli new my-api
 ```
 
-También funcionará la instalación global después de publicar. El binario es `excli`, con el alias `exc`.
+Instalación global y luego el binario corto:
+
+```sh
+npm i -g @mapache47/excli   # o: pnpm add -g / bun add -g
+excli new my-api
+```
+
+El binario es `excli`, con el alias `exc`. Los comandos `excli` del resto del documento asumen instalación global; si no, antepón `npx @mapache47/excli`.
 
 ### Desde el código fuente
 
@@ -59,7 +68,7 @@ curl localhost:3000/health  # {"status":"ok"}
 excli g resource posts      # repositorio, modelo, servicio, schema, controlador, rutas, test
 ```
 
-Al terminar, excli muestra los siguientes pasos, con una pista para tu gestor de paquetes: `npx excli g resource products` (`pnpm dlx excli ...` con pnpm, `bunx excli ...` con bun).
+Al terminar, excli muestra los siguientes pasos, con una pista para tu gestor de paquetes: `npx @mapache47/excli g resource products` (`pnpm dlx @mapache47/excli ...` con pnpm, `bunx @mapache47/excli ...` con bun).
 
 Modo no interactivo con flags:
 
@@ -427,7 +436,7 @@ Use lowercase kebab-case for names and paths. Resources use plural collection na
 
 ## Generation
 
-Use npx excli g resource users for a complete route, controller, schema, test, and repository wiring. Available types: controller, service, route, model, middleware, schema, repository, viewmodel, view, spec, interface, class, resource, test. Use npx excli g interface user-dto and npx excli g class mailer for standalone types; they are exported from the package entry. Use npx excli g spec users for the specification.
+Use npx @mapache47/excli g resource users for a complete route, controller, schema, test, and repository wiring. Available types: controller, service, route, model, middleware, schema, repository, viewmodel, view, spec, interface, class, resource, test. Use npx @mapache47/excli g interface user-dto and npx @mapache47/excli g class mailer for standalone types; they are exported from the package entry. Use npx @mapache47/excli g spec users for the specification.
 
 ## Verify changes
 
@@ -482,6 +491,8 @@ excli/
 `apps/landing` es la landing page del proyecto, un sitio estático en [Astro](https://astro.build). Ejecútala desde la raíz del repositorio con `bun run --cwd apps/landing dev`, o constrúyela con `bun run --cwd apps/landing build`. Su [README](apps/landing/README.md) lista los comandos y la estructura.
 
 ## Contribuir
+
+Documentación en español por temas: [docs/es](docs/es/README.md).
 
 Lee [CONTRIBUTING.md](CONTRIBUTING.md) (en inglés). Cubre el entorno de desarrollo con Bun, las reglas de TDD y specs, las reglas de imports entre módulos, cómo añadir un template o una capa, el estilo de commits y el flujo de pull requests.
 

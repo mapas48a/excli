@@ -1,6 +1,6 @@
 export const site = {
   name: 'excli',
-  url: 'https://excli.dev',
+  url: 'https://excli-landing.vercel.app',
   repo: 'https://github.com/mapas48a/excli',
   license: 'MIT',
   title: 'excli: Express, ready to build',

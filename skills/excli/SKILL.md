@@ -24,11 +24,11 @@ Pick the first that works:
 
 ```sh
 excli --version            # installed globally
-npx excli --version        # or: pnpm dlx excli / bunx excli (once published)
+npx @mapache47/excli --version        # or: pnpm dlx @mapache47/excli / bunx @mapache47/excli (once published)
 bun run cli --version      # from a source checkout of the excli repo
 ```
 
-If the package is not published yet, use the source checkout: `git clone https://github.com/mapas48a/excli`, `bun install`, then `bun run cli <args>`.
+The package is on npm as `@mapache47/excli` (binary `excli`). To work from the source checkout instead: `git clone https://github.com/mapas48a/excli`, `bun install`, then `bun run cli <args>`.
 
 ## Rules for agents
 
@@ -112,7 +112,7 @@ Rejected combinations (exit code non-zero, message explains):
 
 `--db` must fit the ORM. When you omit it, excli picks the default for the ORM.
 
-Tests in the generated project need no external database: prisma and drizzle prepare a local test database (`scripts/prepare-test-db.mjs`), typeorm uses `sql.js`, mongoose uses `mongodb-memory-server`. On success, excli prints next steps, ending with `npx excli g resource products` (`pnpm dlx` or `bunx` for those managers).
+Tests in the generated project need no external database: prisma and drizzle prepare a local test database (`scripts/prepare-test-db.mjs`), typeorm uses `sql.js`, mongoose uses `mongodb-memory-server`. On success, excli prints next steps, ending with `npx @mapache47/excli g resource products` (`pnpm dlx` or `bunx` for those managers).
 
 The new project gets an `excli.json` with the chosen settings (`lang`, `arch`, `orm`, `validation`, `agents`, `pm`, `sourceRoot`, `entry`, and `db` with an ORM). Later commands read it, so keep it.
 
@@ -199,7 +199,7 @@ Start a new feature with `excli g spec <feature>` (creates `specs/<feature>.spec
 | `add orm` refuses | Without `--force`: it rewrites files, so rerun with `--force` after checking `--dry-run`. With `ORM already configured`: the project already has an ORM; scaffold a new project instead. |
 | `g interface` fails in a JavaScript project | Interfaces are TypeScript only. Use `g class`, or JSDoc types. |
 | Wrong architecture layout | `excli.json` `arch` decides it. Check that file instead of guessing. |
-| Command not found | Use `npx excli`, or `bun run cli` from a source checkout. |
+| Command not found | Use `npx @mapache47/excli`, or `bun run cli` from a source checkout. |
 | Node version error | Needs Node >= 20. |
 
 When unsure, run `excli --help` or `excli <command> --help` (`new`, `g`, `add`, `doctor` and `templates` each have full help), and use `--dry-run` to preview.
