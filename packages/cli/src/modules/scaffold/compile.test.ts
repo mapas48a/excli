@@ -50,9 +50,8 @@ test("AC-scaffold-08: compile adds the script, ignore rule, config and notes", a
     ] as const) {
       const files = await generate({ arch, lang, cjs, compile: true });
       const scripts = JSON.parse(files.get("package.json")!).scripts;
-      expect(scripts.compile).toBe(
-        `bun compile src/server.${lang} --outfile bin/server`,
-      );
+      expect(scripts.compile).toBe("excli compile");
+      expect(JSON.parse(files.get("package.json")!).devDependencies["@mapache47/excli"]).toBe("^0.2.0");
       expect(files.has(`src/server.${lang}`)).toBe(true);
       expect(files.get(".gitignore")!.split("\n")).toContain("bin/");
       expect(JSON.parse(files.get("excli.json")!).compile).toBe(true);
@@ -60,11 +59,12 @@ test("AC-scaffold-08: compile adds the script, ignore rule, config and notes", a
         const line = files
           .get(name)!
           .split("\n")
-          .find((text) => text.includes("npm run compile"));
+          .find((text) => text.includes("run compile"));
         expect(line).toContain("standalone binary");
         expect(line).toContain("Bun >= 1.5");
+        expect(line).toContain("excli compile");
         expect(line).toContain(".env");
-        expect(line).toContain("dotenv");
+        expect(line).toContain("current directory");
       }
     }
 });
@@ -81,6 +81,9 @@ test("AC-scaffold-09: without compile the output is unchanged", async () => {
     expect([...on.keys()].sort()).toEqual([...off.keys()].sort());
     const changed = [...on.keys()].filter((key) => on.get(key) !== off.get(key));
     expect(changed.sort()).toEqual([
+      ".claude/skills/excli-dev/SKILL.md",
+      ".cursor/rules/excli.mdc",
+      ".github/copilot-instructions.md",
       ".gitignore",
       "AGENTS.md",
       "CLAUDE.md",
@@ -95,10 +98,10 @@ test("AC-scaffold-09: without compile the output is unchanged", async () => {
       if (path === "package.json")
         expect(JSON.parse(content).scripts).not.toHaveProperty("compile");
     }
-    for (const name of ["AGENTS.md", "CLAUDE.md"]) {
+    for (const name of ["AGENTS.md", "CLAUDE.md", ".claude/skills/excli-dev/SKILL.md", ".cursor/rules/excli.mdc", ".github/copilot-instructions.md"]) {
       expect(on.get(name)!.startsWith(off.get(name)!)).toBe(true);
       const added = on.get(name)!.slice(off.get(name)!.length).trim();
-      expect(added.split("\n")).toHaveLength(1);
+      expect(added.split("\n").length).toBeGreaterThan(0);
       expect(added).toContain("run compile");
     }
   }

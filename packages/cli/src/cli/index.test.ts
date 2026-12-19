@@ -12,11 +12,17 @@ test("command entrypoint prints a version when invoked directly", () => {
     stderr: "pipe",
   });
   expect(r.exitCode).toBe(0);
-  expect(new TextDecoder().decode(r.stdout)).toContain("0.1.0");
+  expect(new TextDecoder().decode(r.stdout)).toContain("0.2.0");
 });
 test("each command has focused help", () => {
   expect(helpText("generate")).toContain("generate");
   expect(helpText("doctor")).toContain("doctor");
+});
+test("AC-compile-07: compile appears in root help with command options", () => {
+  expect(helpText()).toContain("compile [options]");
+  expect(helpText("compile")).toContain("--no-aot");
+  expect(helpText("compile")).toContain("--target");
+  expect(helpText("compile")).toContain("--outfile");
 });
 test("AC-cli-R3-9: command help includes all relevant flags and examples", () => {
   for (const cmd of ["new", "g", "generate", "add", "doctor", "templates"]) {
@@ -125,7 +131,7 @@ test("AC-cli-04: requires a project name in non-interactive mode and supports -V
     stderr: "pipe",
   });
   expect(r.exitCode).toBe(0);
-  expect(new TextDecoder().decode(r.stdout).trim()).toBe("0.1.0");
+  expect(new TextDecoder().decode(r.stdout).trim()).toBe("0.2.0");
 });
 test("new rejects explicit settings that conflict with a selected preset", async () => {
   const { run } = await import("./index.js");

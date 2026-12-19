@@ -242,6 +242,18 @@ test("AC-scaffold-R3-4: generated server logs startup and concise request errors
     rmSync(root, { recursive: true, force: true });
   }
 });
+test("AC-compile-06: generated error middleware maps 4xx status fields to Invalid request", async () => {
+  const root = mkdtempSync(join(tmpdir(), "excli-error-status-"));
+  try {
+    for (const lang of ["ts", "js"] as const) for (const cjs of (lang === "ts" ? [false] : [false, true])) {
+      const target = join(root, `${lang}-${cjs}`);
+      await scaffold(target, { lang, arch: "mvc", orm: "none", db: "", validation: "none", pm: "npm", agents: ["none"], cjs, force: false, dryRun: false, install: false, git: false });
+      const middleware = readFileSync(join(target, `src/middlewares/error.${lang}`), "utf8");
+      expect(middleware).toContain("statusCode");
+      expect(middleware).toContain("Invalid request");
+    }
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
 test("AC-scaffold-R3-6: layered ORM files live inside the infrastructure layer", async () => {
   const root = mkdtempSync(join(tmpdir(), "excli-layered-"));
   try {

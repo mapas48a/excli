@@ -1,4 +1,5 @@
 export const versions = {
+  excli: '0.2.0',
   express:'^5.3.0', typescript:'^7.0.2', tsx:'^4.23.15', zod:'^4.6.7', valibot:'^1.6.0', joi:'^18.3.2',
   'class-validator':'^0.15.1', 'class-transformer':'^0.5.1', prisma:'^7.10.1', '@prisma/client':'^7.10.1',
   prismaMongo:'^6.19.3', '@prisma/client6':'^6.19.3', '@prisma/adapter-libsql':'^7.10.1', '@prisma/adapter-pg':'^7.10.1', '@prisma/adapter-mariadb':'^7.10.1',

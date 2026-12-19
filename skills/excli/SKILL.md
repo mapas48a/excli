@@ -15,6 +15,7 @@ Binary: `excli` (alias `exc`). Requires Node >= 20. Works with npm, pnpm and bun
 - Add any component to an Express project: `excli g <type> <name>`.
 - Add an ORM, validation library or agent files to an existing excli project: `excli add`.
 - Check what excli detects about a project: `excli doctor --json`.
+- Build a standalone Bun executable: `excli compile` or `<pm> run compile` in a scaffolded project.
 
 Do not hand-write controllers, services, routes, models, schemas or barrel exports. `excli g` follows the project's language, module system and architecture, and wires the result. Hand-written files drift from that.
 
@@ -49,6 +50,17 @@ excli doctor --json        # detected project info and problems
 - `doctor --json`: run it inside a project before generating. It reports `root`, `hasPackage`, `isExpress`, `lang`, `module`, `arch`, `orm`, `validation`, `pm`, `sourceRoot`, `entry`, `db`, `node`, `bun` and `problems`. It exits non-zero when `problems` is not empty. Fix reported problems first. If the language, architecture or entry is wrong, the generated files will be wrong too.
 
 Inspect the keys of the JSON before you rely on them; do not assume field names.
+
+## Compile a standalone executable
+
+`excli compile` builds the detected Express server entry with Bun (Bun >= 1.5). Scaffolds created with `--compile` add `"compile": "excli compile"` and excli as a dev dependency, so use `<pm> run compile` with npm, pnpm or bun. The default output is `bin/server` (`bin/server.exe` on Windows).
+
+- `--outfile <path>` selects the output path.
+- `--no-aot` builds a JIT executable. Use this for cross-compilation.
+- `--target <bun-target>` selects a Bun target and requires `--no-aot`.
+- `--dry-run` prints the exact commands without running them. Pass additional Bun flags after `--`.
+- Prisma projects run `prisma generate` first. For Prisma or Drizzle, apply the schema before first run with `<pm> run db:push`.
+- `.env` and relative paths resolve from the current directory, so run the binary from the project directory or set environment variables explicitly.
 
 ## Create a project
 

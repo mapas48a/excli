@@ -60,10 +60,12 @@ export function canCompile(bun: string | null): boolean {
 function wantsCompile(root: string): boolean {
   try {
     const config = JSON.parse(readFileSync(join(root, "excli.json"), "utf8"));
-    return config?.compile === true;
+    if (config?.compile === true) return true;
   } catch {
-    return false;
+    // Older and manually assembled projects may not have excli.json.
   }
+  try { return JSON.parse(readFileSync(join(root, "package.json"), "utf8"))?.scripts?.compile === "excli compile"; }
+  catch { return false; }
 }
 export function doctorReport(d: Detection, bun = detectBun()): DoctorReport {
   const problems = !d.hasPackage

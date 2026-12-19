@@ -796,10 +796,10 @@ function filesFor(name: string, o: ScaffoldOptions): Map<string, string> {
   files.set(
     `src/middlewares/error.${ext}`,
     cjs
-      ? `function isBadInput(error){return Array.isArray(error)||Boolean(error&&typeof error==='object'&&(error.name==='ZodError'||error.name==='ValidationError'||error.name==='ValiError'||error.isJoi===true));}function errorHandler(error,req,res,_next){const status=isBadInput(error)?400:500;console.error(req.method+' '+req.path+' '+status);if(status===500)console.error(error);res.status(status).json({error:isBadInput(error)?'Invalid request':'Internal server error'});}module.exports={errorHandler};\n`
+      ? `function isBadInput(error){return Array.isArray(error)||Boolean(error&&typeof error==='object'&&(error.name==='ZodError'||error.name==='ValidationError'||error.name==='ValiError'||error.isJoi===true||[error.status,error.statusCode].some(status=>typeof status==='number'&&status>=400&&status<500)));}function errorHandler(error,req,res,_next){const status=isBadInput(error)?400:500;console.error(req.method+' '+req.path+' '+status);if(status===500)console.error(error);res.status(status).json({error:isBadInput(error)?'Invalid request':'Internal server error'});}module.exports={errorHandler};\n`
       : o.lang === "ts"
-        ? `import type {ErrorRequestHandler} from 'express';\nfunction isBadInput(error:unknown):boolean{return Array.isArray(error)||Boolean(error&&typeof error==='object'&&(('name' in error&&(error.name==='ZodError'||error.name==='ValidationError'||error.name==='ValiError'))||('isJoi' in error&&error.isJoi===true)));}\nexport const errorHandler:ErrorRequestHandler=(error,req,res,_next)=>{const status=isBadInput(error)?400:500;const request=req as unknown as {method:string;path:string};console.error(request.method+' '+request.path+' '+status);if(status===500)console.error(error);res.status(status).json({error:isBadInput(error)?'Invalid request':'Internal server error'});};\n`
-        : `function isBadInput(error){return Array.isArray(error)||Boolean(error&&typeof error==='object'&&(error.name==='ZodError'||error.name==='ValidationError'||error.name==='ValiError'||error.isJoi===true));}\nexport const errorHandler=(error,req,res,_next)=>{const status=isBadInput(error)?400:500;console.error(req.method+' '+req.path+' '+status);if(status===500)console.error(error);res.status(status).json({error:isBadInput(error)?'Invalid request':'Internal server error'});};\n`,
+        ? `import type {ErrorRequestHandler} from 'express';\nfunction isBadInput(error:unknown):boolean{return Array.isArray(error)||Boolean(error&&typeof error==='object'&&(('name' in error&&(error.name==='ZodError'||error.name==='ValidationError'||error.name==='ValiError'))||('isJoi' in error&&error.isJoi===true)||(['status','statusCode'].some(key=>key in error&&typeof (error as Record<string,unknown>)[key]==='number'&&(error as Record<string,number>)[key]!>=400&&(error as Record<string,number>)[key]!<500))));}\nexport const errorHandler:ErrorRequestHandler=(error,req,res,_next)=>{const status=isBadInput(error)?400:500;const request=req as unknown as {method:string;path:string};console.error(request.method+' '+request.path+' '+status);if(status===500)console.error(error);res.status(status).json({error:isBadInput(error)?'Invalid request':'Internal server error'});};\n`
+        : `function isBadInput(error){return Array.isArray(error)||Boolean(error&&typeof error==='object'&&(error.name==='ZodError'||error.name==='ValidationError'||error.name==='ValiError'||error.isJoi===true||[error.status,error.statusCode].some(status=>typeof status==='number'&&status>=400&&status<500)));}\nexport const errorHandler=(error,req,res,_next)=>{const status=isBadInput(error)?400:500;console.error(req.method+' '+req.path+' '+status);if(status===500)console.error(error);res.status(status).json({error:isBadInput(error)?'Invalid request':'Internal server error'});};\n`,
   );
   files.set(
     "src/config/env." + ext,
@@ -951,7 +951,8 @@ function filesFor(name: string, o: ScaffoldOptions): Map<string, string> {
     files.set(path, content);
   if (o.compile) {
     const pkg = JSON.parse(files.get("package.json")!);
-    pkg.scripts.compile = `bun compile src/server.${ext} --outfile bin/server`;
+    pkg.scripts.compile = "excli compile";
+    pkg.devDependencies = { ...(pkg.devDependencies || {}), "@mapache47/excli": `^${versions.excli}` };
     files.set("package.json", JSON.stringify(pkg, null, 2) + "\n");
     files.set(".gitignore", `${files.get(".gitignore")}bin/\n`);
   }

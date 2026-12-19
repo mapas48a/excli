@@ -1,6 +1,6 @@
 {
   "name": "@mapache47/excli",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Scaffold and generate Express.js projects",
   "license": "MIT",
   "keywords": [

@@ -3,7 +3,7 @@ import { parseArgs, type CliArgs } from "./args.js";
 import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import { detect } from "../modules/detect/index.js";
-import { catalog } from "../modules/catalog/index.js";
+import { catalog, versions } from "../modules/catalog/index.js";
 import { scaffold, type ScaffoldOptions } from "../modules/scaffold/index.js";
 import { generateComponent } from "../modules/generate/index.js";
 import { doctorReport } from "../modules/doctor/index.js";
@@ -14,7 +14,8 @@ import { spawnSync } from "node:child_process";
 import { join, relative, sep } from "node:path";
 import { displayPath } from "../shared/paths.js";
 import { folderMapFromPaths } from "../modules/agents/index.js";
-const currentVersion = "0.1.0";
+import { executeCompile, planCompile } from "../modules/compile/index.js";
+const currentVersion = versions.excli;
 export function helpText(command?: string): string {
   const global = `excli — Express project scaffolding
 
@@ -22,6 +23,7 @@ Project commands
   new <name> [options]          Create a project
   add <orm|validation|agents>   Add a project layer
   doctor [--json]               Inspect the current project
+  compile [options]             Build a standalone Bun executable
 
 Code generation
   g|generate <type> <name>      Generate a component
@@ -105,6 +107,7 @@ Examples
     doctor:
       "Usage: excli doctor [--json]\n\nInspect project detection and report CLI or project problems.\n\nOptions\n  --json  Print machine-readable diagnostics\n  -h, --help  Show this help\n\nExamples\n  excli doctor\n  excli doctor --json\n",
   };
+  commands.compile = "Usage: excli compile [options] [-- <bun flags>]\n\nBuild the Express server as a standalone executable.\n\nOptions\n  --outfile <path>  Output path (default bin/server)\n  --no-aot          Build a JIT executable; required for cross-compilation\n  --target <target>  Bun target (requires --no-aot)\n  --dry-run         Print commands without running them\n  -h, --help        Show this help\n";
   return command ? commands[command] || global : global;
 }
 function printFiles(files: string[]): void {
@@ -234,6 +237,7 @@ const flagsByCommand: Record<string, string[]> = {
   add: [...commonFlags, "force", "no-install"],
   templates: commonFlags,
   doctor: commonFlags,
+  compile: [...commonFlags, "outfile", "no-aot", "target", "passthrough"],
 };
 function validateOptions(cmd: string | undefined, args: CliArgs): void {
   const normalized = cmd && ["init", "create"].includes(cmd) ? "new" : cmd;
@@ -640,6 +644,14 @@ export async function run(argv = process.argv.slice(2)): Promise<void> {
         : `Express project: ${report.isExpress ? "yes" : "no"}\nLanguage: ${report.lang}\nPackage manager: ${report.pm}\nArchitecture: ${report.arch}\nORM: ${report.orm}\nValidation: ${report.validation}\nEntry: ${report.entry}\nNode: ${report.node}\nBun: ${report.bun || "not detected"}\nProblems: ${report.problems.join("; ") || "none"}`,
     );
     if (report.problems.length) process.exitCode = 1;
+    return;
+  }
+  if (cmd === "compile") {
+    const plan = planCompile({ detection: detect(), outfile: text(a, "outfile", "") || undefined,
+      noAot: bool(a, "no-aot"), target: text(a, "target", "") || undefined,
+      dryRun: bool(a, "dry-run"), passthrough: Array.isArray(a.passthrough) ? a.passthrough as string[] : [] });
+    const code = await executeCompile(plan);
+    if (code) process.exitCode = code;
     return;
   }
   if (cmd === "add") {

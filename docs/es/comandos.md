@@ -39,14 +39,16 @@ Combinaciones inválidas:
 
 ## Binario independiente
 
-`excli new my-api --compile` añade el script `bun compile src/server.ts --outfile bin/server` (`src/server.js` en JavaScript), ignora `bin/` y guarda `"compile": true` en `excli.json`. Se genera con `<pm> run compile`.
+`excli new my-api --compile` añade `"compile": "excli compile"` y excli como dependencia de desarrollo, ignora `bin/` y guarda `"compile": true` en `excli.json`. Se genera con `<pm> run compile`.
 
 - Bun >= 1.5 solo hace falta para compilar. El binario se ejecuta sin Bun.
-- Solo se compila para la plataforma anfitriona.
+- AOT compila para la plataforma anfitriona. Usa `--no-aot --target <bun-target>` para compilar de forma cruzada un ejecutable JIT.
 - La compilación AOT comprueba los tipos de TypeScript. En JavaScript compila sin comprobar tipos.
 - Los `require` nativos o dinámicos pueden necesitar flags extra (ver la documentación de Bun).
 - Al ejecutarse, el binario lee variables de entorno reales y `.env` (dotenv), como ya hace la app.
 - `.env` y las rutas relativas como `file:./dev.db` se resuelven desde el directorio actual. Ejecuta el binario desde el directorio del proyecto o define las variables de entorno explícitamente.
+
+`excli compile` envuelve el compilador AOT de Bun. Usa `--outfile <ruta>`, `--no-aot` para JIT (necesario con `--target <bun-target>`), `--dry-run` o pasa flags de Bun después de `--`. En proyectos Prisma ejecuta primero `prisma generate`. Ejecuta `<pm> run compile`; aplica el esquema ORM antes del primer inicio con `<pm> run db:push` cuando el scaffold incluya ese script. `.env` y las rutas relativas se resuelven desde el directorio actual.
 
 `excli doctor` informa `compile needs Bun >= 1.5` cuando el proyecto lo usa y Bun falta o es anterior.
 

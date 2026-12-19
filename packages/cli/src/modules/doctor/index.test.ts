@@ -107,6 +107,9 @@ test("AC-doctor-02: compile projects need Bun 1.5 or newer", () => {
       expect(doctorReport(detection, version).problems).toEqual([]);
     writeFileSync(join(root, "excli.json"), '{"compile":false}');
     expect(doctorReport(detection, null).problems).toEqual([]);
+    writeFileSync(join(root, "package.json"), JSON.stringify({ scripts: { compile: "excli compile" } }));
+    expect(doctorReport(detection, null).problems).toEqual([problem]);
+    writeFileSync(join(root, "package.json"), JSON.stringify({ scripts: {} }));
     writeFileSync(join(root, "excli.json"), "not json");
     expect(doctorReport(detection, null).problems).toEqual([]);
   } finally {

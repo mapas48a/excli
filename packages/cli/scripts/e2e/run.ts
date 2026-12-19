@@ -45,6 +45,7 @@ const sharedStore = join(temporary, "pnpm-store");
 const packageCaches = new Map<string, Promise<string>>();
 const typecheckCaches = new Map<string, Promise<void>>();
 const results: Result[] = [];
+let packedCliTarball = "";
 let mongoTestQueue: Promise<void> = Promise.resolve();
 const ownedContainers: string[] = [];
 let postgresContainer: string | undefined;
@@ -1012,6 +1013,10 @@ async function compileRun(combo: Combo, index: number): Promise<void> {
   let details = "";
   try {
     await scaffold(project, combo, manager, ["--compile"]);
+    const packagePath = join(project, "package.json");
+    const packageJson = JSON.parse(readFileSync(packagePath, "utf8"));
+    packageJson.devDependencies["@mapache47/excli"] = `file:${packedCliTarball}`;
+    writeFileSync(packagePath, `${JSON.stringify(packageJson, null, 2)}\n`);
     const cache = await cachedNodeModules(project, manager);
     installCachedNodeModules(project, cache);
     const port = await availablePort();
@@ -1118,7 +1123,7 @@ export async function runE2e(
       packDir,
       readdirSync(packDir).find((file) => file.endsWith(".tgz"))!,
     );
-    void tarball;
+    packedCliTarball = tarball;
     const staticStart = Date.now();
     await staticGeneratorMatrix(combos);
     const fastRuntime = combos.slice(0, Math.min(6, combos.length));

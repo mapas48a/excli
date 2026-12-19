@@ -85,7 +85,7 @@ export function agentFiles(
     arch === "sdd" ? `${runner} g spec <new-name>` : `${runner} g spec posts`;
   const body = `# Project instructions\n\nStack: ${stack}.\n\n## Folder map\n${tree}\nTests live in src/test/.${arch === "sdd" ? " Specifications live in specs/." : ""}\n\n## Naming\nUse lowercase kebab-case for names and paths. Resources use plural collection names, for example posts or billing/invoices.\n\n## Generation\nUse ${runner} g resource posts for a complete route, controller, schema, test, and repository wiring. Available types: ${types.join(", ")}.${standalone} Use ${specHint} for the specification.\n\n## Verify changes\nRun ${pm} run typecheck, ${pm} run build, and ${pm} run test. ${database}\n\nKeep secrets out of source control; set PORT and database credentials in .env.\n${arch === "sdd" ? "\n## SDD workflow\nRead and update a matching file in specs/, write a failing test in src/test/, implement the change, then run typecheck, build, and tests.\n" : ""}`;
   const compileNote = compilePm
-    ? `\n\`${compilePm} run compile\` builds a standalone binary (Bun >= 1.5); like the app, it reads environment variables and \`.env\` (dotenv).\n`
+    ? `\n\`${compilePm} run compile\` (= \`excli compile\`) builds a standalone binary (Bun >= 1.5); .env and relative paths resolve from the current directory.${orm === "prisma" || orm === "drizzle" ? ` Apply the schema before the first run with \`${compilePm} run db:push\`.` : ""}\n`
     : "";
   if (selected.includes("agents-md") || selected.includes("claude"))
     files.set("AGENTS.md", body + compileNote);
@@ -96,15 +96,15 @@ export function agentFiles(
     );
     files.set(
       ".claude/skills/excli-dev/SKILL.md",
-      `---\nname: excli-dev\ndescription: Build and verify this Express project's API resources and persistence layer.\n---\n\n${body}\n`,
+      `---\nname: excli-dev\ndescription: Build and verify this Express project's API resources and persistence layer.\n---\n\n${body}${compileNote}\n`,
     );
   }
   if (selected.includes("cursor"))
     files.set(
       ".cursor/rules/excli.mdc",
-      `---\ndescription: excli project conventions\nglobs: "**/*"\nalwaysApply: true\n---\n\n${body}\n`,
+      `---\ndescription: excli project conventions\nglobs: "**/*"\nalwaysApply: true\n---\n\n${body}${compileNote}\n`,
     );
   if (selected.includes("copilot"))
-    files.set(".github/copilot-instructions.md", body);
+    files.set(".github/copilot-instructions.md", body + compileNote);
   return files;
 }

@@ -18,7 +18,7 @@ That work is repetitive and easy to get wrong. Other ecosystems solved it: `nest
 
 Landing: https://excli-landing.vercel.app
 
-Version `0.1.0`, published on npm as [`@mapache47/excli`](https://www.npmjs.com/package/@mapache47/excli). Run it with `npx @mapache47/excli new my-api` (or `pnpm dlx` / `bunx`). The unscoped name `excli` is not available on npm because it is too similar to an existing package, so the package is scoped. The binary is still called `excli`.
+Version `0.2.0`, published on npm as [`@mapache47/excli`](https://www.npmjs.com/package/@mapache47/excli). Run it with `npx @mapache47/excli new my-api` (or `pnpm dlx` / `bunx`). The unscoped name `excli` is not available on npm because it is too similar to an existing package, so the package is scoped. The binary is still called `excli`.
 
 ## Requirements
 
@@ -123,14 +123,16 @@ Invalid combinations are rejected with a message:
 
 ### Standalone binary
 
-`excli new my-api --compile` adds the script `bun compile src/server.ts --outfile bin/server` (`src/server.js` for JavaScript), ignores `bin/` and records `"compile": true` in `excli.json`. Build it with `<pm> run compile`.
+`excli new my-api --compile` adds the script `"compile": "excli compile"`, adds excli as a dev dependency, ignores `bin/` and records `"compile": true` in `excli.json`. Build it with `<pm> run compile`.
 
 - Bun >= 1.5 is needed only to build. The binary runs without Bun.
-- The build is for the host platform only.
+- AOT builds for the host platform. Use `--no-aot --target <bun-target>` to cross-compile a JIT executable.
 - AOT compilation type checks TypeScript. It builds JavaScript without type checking.
 - Native or dynamic requires may need extra flags (see the Bun docs).
 - At run time the binary reads real environment variables and `.env` (dotenv), as the app already does.
 - `.env` and relative paths such as `file:./dev.db` resolve from the current directory. Run the binary from the project directory, or set the environment variables explicitly.
+
+`excli compile` wraps Bun’s AOT compiler. Use `--outfile <path>`, `--no-aot` for JIT (required with cross-compilation `--target <bun-target>`), `--dry-run`, or pass Bun flags after `--`. Prisma projects run `prisma generate` first. Run `<pm> run compile`; apply ORM schema before first run with `<pm> run db:push` when the scaffold provides that script. `.env` and relative paths resolve from the current directory.
 
 `excli doctor` reports `compile needs Bun >= 1.5` when the project uses it and Bun is missing or older.
 
