@@ -130,6 +130,7 @@ Las combinaciones inválidas se rechazan con un mensaje:
 - La compilación AOT comprueba los tipos de TypeScript. En JavaScript compila sin comprobar tipos.
 - Los `require` nativos o dinámicos pueden necesitar flags extra (ver la documentación de Bun).
 - Al ejecutarse, el binario lee variables de entorno reales y `.env` (dotenv), como ya hace la app.
+- `.env` y las rutas relativas como `file:./dev.db` se resuelven desde el directorio actual. Ejecuta el binario desde el directorio del proyecto o define las variables de entorno explícitamente.
 
 `excli doctor` informa `compile needs Bun >= 1.5` cuando el proyecto lo usa y Bun falta o es anterior.
 

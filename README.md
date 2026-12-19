@@ -130,6 +130,7 @@ Invalid combinations are rejected with a message:
 - AOT compilation type checks TypeScript. It builds JavaScript without type checking.
 - Native or dynamic requires may need extra flags (see the Bun docs).
 - At run time the binary reads real environment variables and `.env` (dotenv), as the app already does.
+- `.env` and relative paths such as `file:./dev.db` resolve from the current directory. Run the binary from the project directory, or set the environment variables explicitly.
 
 `excli doctor` reports `compile needs Bun >= 1.5` when the project uses it and Bun is missing or older.
 
