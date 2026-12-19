@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { helpText } from "./index.js";
+import { askCompile, helpText } from "./index.js";
+import type { CliArgs } from "./args.js";
 import { mkdtempSync, readFileSync, rmSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -196,4 +197,50 @@ test("R5-6: invalid select answers are re-asked until a listed answer is selecte
   );
   expect(selected).toBe("pnpm");
   expect(asked).toBe(2);
+});
+test("AC-cli-05: --compile opts in and is off by default without a TTY", () => {
+  const root = mkdtempSync(join(tmpdir(), "excli-cli-compile-"));
+  const entry = join(import.meta.dir, "../index.ts");
+  try {
+    for (const [name, flags, expected] of [
+      ["on", ["--compile"], true],
+      ["off", [], undefined],
+    ] as const) {
+      const result = Bun.spawnSync(
+        ["bun", entry, "new", name, ...flags, "--no-install", "--no-git"],
+        { cwd: root, stdin: "ignore", stdout: "pipe", stderr: "pipe" },
+      );
+      expect(result.exitCode).toBe(0);
+      const config = JSON.parse(
+        readFileSync(join(root, name, "excli.json"), "utf8"),
+      );
+      expect(config.compile).toBe(expected);
+    }
+    expect(helpText("new")).toContain("--compile");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+test("AC-cli-06: the wizard asks about compile only when the flag is absent", async () => {
+  const question = "Add a standalone binary script (Bun 1.5 AOT)?";
+  for (const [answer, expected] of [
+    ["", undefined],
+    ["n", undefined],
+    ["y", true],
+    ["YES", true],
+  ] as const) {
+    const args: CliArgs = { _: ["new", "app"] };
+    let asked = "";
+    await askCompile(args, async (text) => {
+      asked = text;
+      return answer;
+    });
+    expect(asked).toStartWith(question);
+    expect(args.compile).toBe(expected);
+  }
+  const given: CliArgs = { _: ["new", "app"], compile: true };
+  await askCompile(given, async () => {
+    throw new Error("must not ask");
+  });
+  expect(given.compile).toBe(true);
 });

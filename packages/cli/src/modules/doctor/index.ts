@@ -46,16 +46,32 @@ function unresolvedGeneratedImports(d: Detection): string[] {
   }
   return problems;
 }
-export function doctorReport(d: Detection): DoctorReport {
+export function detectBun(): string | null {
   const result = spawnSync("bun", ["--version"], {
     encoding: "utf8",
     stdio: "pipe",
   });
-  const bun = result.status === 0 ? result.stdout.trim() || null : null;
+  return result.status === 0 ? result.stdout.trim() || null : null;
+}
+export function canCompile(bun: string | null): boolean {
+  const [major = 0, minor = 0] = (bun || "").split(".").map(Number);
+  return major > 1 || (major === 1 && minor >= 5);
+}
+function wantsCompile(root: string): boolean {
+  try {
+    const config = JSON.parse(readFileSync(join(root, "excli.json"), "utf8"));
+    return config?.compile === true;
+  } catch {
+    return false;
+  }
+}
+export function doctorReport(d: Detection, bun = detectBun()): DoctorReport {
   const problems = !d.hasPackage
     ? ["No package.json found in this directory or any parent directory"]
     : !d.isExpress
       ? ["No Express dependency detected"]
       : unresolvedGeneratedImports(d);
+  if (wantsCompile(d.root) && !canCompile(bun))
+    problems.push("compile needs Bun >= 1.5");
   return { ...d, node: process.version, bun, problems };
 }

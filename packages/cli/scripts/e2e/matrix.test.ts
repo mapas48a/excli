@@ -1,5 +1,10 @@
 import { expect, test } from "bun:test";
-import { buildMatrix, uniqueRuntimeCombos, validateMatrix } from "./matrix.js";
+import {
+  buildMatrix,
+  compileRows,
+  uniqueRuntimeCombos,
+  validateMatrix,
+} from "./matrix.js";
 
 test("the exhaustive matrix covers architectures, modes, ORMs, validations, and package managers", () => {
   const matrix = buildMatrix();
@@ -53,4 +58,17 @@ test("the exhaustive matrix covers architectures, modes, ORMs, validations, and 
   }
   expect(uniqueRuntimeCombos(matrix).length).toBeLessThan(matrix.length);
   expect(matrix.length).toBeGreaterThan(100);
+});
+
+test("compile rows cover the listed stacks and at most two in fast", () => {
+  const full = compileRows(false);
+  expect(full.map((row) => row.id)).toEqual([
+    "compile-mvc-ts-none",
+    "compile-layered-ts-drizzle",
+    "compile-mvc-js-cjs-none",
+    "compile-mvc-ts-prisma",
+  ]);
+  expect(compileRows(true).map((row) => row.id)).toEqual(
+    full.slice(0, 2).map((row) => row.id),
+  );
 });

@@ -30,6 +30,7 @@ export type ScaffoldOptions = {
   install: boolean;
   git: boolean;
   template?: string;
+  compile?: boolean;
 };
 export type ScaffoldResult = { root: string; files: string[]; next: string };
 const archs = catalog.layers.arch,
@@ -830,6 +831,7 @@ function filesFor(name: string, o: ScaffoldOptions): Map<string, string> {
         pm: o.pm,
         sourceRoot: "src",
         entry: `src/index.${ext}`,
+        ...(o.compile ? { compile: true } : {}),
       },
       null,
       2,
@@ -944,8 +946,15 @@ function filesFor(name: string, o: ScaffoldOptions): Map<string, string> {
     o.validation,
     o.pm,
     folderMap,
+    o.compile ? o.pm : undefined,
   ))
     files.set(path, content);
+  if (o.compile) {
+    const pkg = JSON.parse(files.get("package.json")!);
+    pkg.scripts.compile = `bun compile src/server.${ext} --outfile bin/server`;
+    files.set("package.json", JSON.stringify(pkg, null, 2) + "\n");
+    files.set(".gitignore", `${files.get(".gitignore")}bin/\n`);
+  }
   if (o.lang === "ts")
     files.set(
       "tsconfig.json",
