@@ -92,3 +92,13 @@ test("add appends agent selections and refuses to mix ORMs with or without force
       "ORM already configured: prisma; scaffold a new project or remove it first",
     );
 });
+test("AC-scaffold-10: add agents keeps the compile note", () => {
+  const plan = planAdd({
+    config: { lang: "ts", arch: "mvc", compile: true, pm: "pnpm" },
+    manifest: {},
+    kind: "agents",
+    value: "claude",
+  });
+  expect(plan.files.get("AGENTS.md")).toContain("pnpm run compile");
+  expect(plan.files.get("CLAUDE.md")).toContain("pnpm run compile");
+});

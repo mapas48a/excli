@@ -12,7 +12,8 @@ import { createServer } from "node:net";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
-import type { Combo, PackageManager } from "./matrix.js";
+import { compileRows, type Combo, type PackageManager } from "./matrix.js";
+import { canCompile, detectBun } from "../../src/modules/doctor/index.js";
 import {
   cachedNodeModules as cachedNodeModulesIn,
   exists,
@@ -659,6 +660,7 @@ async function scaffold(
   project: string,
   combo: Combo,
   manager: PackageManager,
+  extra: string[] = [],
 ): Promise<void> {
   const args = [
     "new",
@@ -677,6 +679,7 @@ async function scaffold(
     "--no-git",
     "--agents",
     "none",
+    ...extra,
   ];
   if (combo.db) args.push("--db", combo.db);
   if (combo.cjs) args.push("--cjs");
@@ -999,6 +1002,89 @@ async function staticRun(
   }
 }
 
+async function compileRun(combo: Combo, index: number): Promise<void> {
+  const manager = combo.pm;
+  const project = join(temporary, `compile-${index}-${combo.id}`);
+  const standalone = join(temporary, `binary-${index}-${combo.id}`);
+  const started = Date.now();
+  let server: ReturnType<typeof spawn> | undefined;
+  let status: Result["status"] = "PASS";
+  let details = "";
+  try {
+    await scaffold(project, combo, manager, ["--compile"]);
+    const cache = await cachedNodeModules(project, manager);
+    installCachedNodeModules(project, cache);
+    const port = await availablePort();
+    const env: NodeJS.ProcessEnv = { ...process.env, PORT: String(port) };
+    delete env.DATABASE_URL;
+    if (combo.orm === "prisma")
+      await packageManagerCommand(manager, ["run", "db:generate"], project, env);
+    if (combo.orm !== "none")
+      await packageManagerCommand(manager, ["run", "db:push"], project, env);
+    await packageManagerCommand(manager, ["run", "compile"], project, env);
+    // Run outside the project so nothing is resolved from its node_modules.
+    mkdirSync(standalone, { recursive: true });
+    cpSync(join(project, "bin/server"), join(standalone, "server"));
+    for (const file of [".env", "dev.db"])
+      if (exists(join(project, file)))
+        cpSync(join(project, file), join(standalone, file));
+    let logs = "";
+    server = spawn(join(standalone, "server"), [], {
+      cwd: standalone,
+      env,
+      detached: process.platform !== "win32",
+      stdio: ["ignore", "ignore", "pipe"],
+    });
+    server.stderr?.on("data", (chunk) => {
+      logs += String(chunk);
+    });
+    const base = `http://127.0.0.1:${port}`;
+    try {
+      await awaitHttp(`${base}/health`, server);
+    } catch (error) {
+      throw new Error(`${(error as Error).message}\n${logs}`);
+    }
+    const created = await fetch(`${base}/users`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Compiled" }),
+    });
+    if (created.status !== 201)
+      throw new Error(`POST /users returned ${created.status}\n${logs}`);
+    const rows = (await (await fetch(`${base}/users`)).json()) as Array<{
+      name: string;
+    }>;
+    if (!rows.some((row) => row.name === "Compiled"))
+      throw new Error("POST result was not returned by a subsequent GET");
+  } catch (error) {
+    status = "FAIL";
+    details = (error as Error).message.replaceAll("\n", " ");
+  } finally {
+    if (server) stopServer(server);
+    rmSync(project, { recursive: true, force: true });
+    rmSync(standalone, { recursive: true, force: true });
+  }
+  const seconds = Math.round((Date.now() - started) / 1000);
+  results.push({ pm: manager, id: combo.id, status, details, seconds });
+  console.log(`${status} ${manager}:${combo.id} (${seconds}s) ${details}`);
+}
+
+async function compileMatrix(options: RunOptions): Promise<void> {
+  if (options.comboPrefix) return;
+  const bun = detectBun();
+  if (!canCompile(bun)) {
+    console.log(
+      `SKIP compile rows: need Bun >= 1.5, found ${bun || "no bun on PATH"}`,
+    );
+    return;
+  }
+  const rows = compileRows(options.fast).map((row) => ({
+    ...row,
+    pm: (options.pm as PackageManager | undefined) || row.pm,
+  }));
+  await pool(rows, 2, compileRun);
+}
+
 async function pool<T>(
   items: T[],
   concurrency: number,
@@ -1061,6 +1147,7 @@ export async function runE2e(
       dynamicRun(combo, combo.pm, index),
     );
     process.stdout.write("\n");
+    await compileMatrix(options);
     const runtimeSeconds = Math.round((Date.now() - runtimeStart) / 1000);
     const failed = results.filter((row) => row.status === "FAIL").length;
     const totalSeconds = Math.round((Date.now() - start) / 1000);

@@ -78,7 +78,7 @@ excli new my-api --lang ts --arch mvc --orm prisma --validation zod --pm pnpm --
 
 ### Asistente
 
-Cuando stdin es una terminal y no pasaste `--yes`, `excli new` hace preguntas. Omite las que ya respondiste con un flag. El orden es: nombre del proyecto (Enter para el directorio actual), id de template (Enter para configuración personalizada), lenguaje, arquitectura, ORM, base de datos (solo si elegiste un ORM), validación, gestor de paquetes, archivos de agente, instalar dependencias, inicializar git.
+Cuando stdin es una terminal y no pasaste `--yes`, `excli new` hace preguntas. Omite las que ya respondiste con un flag. El orden es: nombre del proyecto (Enter para el directorio actual), id de template (Enter para configuración personalizada), lenguaje, arquitectura, ORM, base de datos (solo si elegiste un ORM), validación, gestor de paquetes, archivos de agente, instalar dependencias, inicializar git, añadir un script de binario independiente (por defecto no; no se pregunta si pasaste `--compile`).
 
 Si eliges un template, el lenguaje, la arquitectura, el ORM y la validación salen de él. Un flag que contradice al template es un error (`--template rest-mvc-js conflicts with --lang ts`).
 
@@ -102,6 +102,7 @@ Alias: `init`, `create`. Crea el proyecto en `./<project-name>`, o en el directo
 | `--agents` | lista separada por comas de `agents-md`, `claude`, `cursor`, `copilot`, o `none` | `agents-md,claude` |
 | `--install` / `--no-install` | instalar dependencias tras generar | instala |
 | `--git` / `--no-git` | `git init` y primer commit | git |
+| `--compile` | añade un script `compile` que genera un binario independiente (ver abajo) | desactivado |
 | `--template <id>` | usa un preset con nombre (ver `excli templates`) | ninguno |
 | `--force`, `--yes`, `--dry-run` | sobrescribir, omitir el asistente, mostrar sin escribir | desactivado |
 
@@ -119,6 +120,18 @@ Las combinaciones inválidas se rechazan con un mensaje:
 | `--template <id>` con un flag en conflicto | `--template <id> conflicts with --<flag> <value>` |
 
 `excli new` escribe `excli.json` con tus elecciones (`lang`, `arch`, `orm`, `validation`, `agents`, `pm`, `sourceRoot`, `entry`, y `db` cuando elegiste un ORM), para que los comandos posteriores sean exactos.
+
+### Binario independiente
+
+`excli new my-api --compile` añade el script `bun compile src/server.ts --outfile bin/server` (`src/server.js` en JavaScript), ignora `bin/` y guarda `"compile": true` en `excli.json`. Se genera con `<pm> run compile`.
+
+- Bun >= 1.5 solo hace falta para compilar. El binario se ejecuta sin Bun.
+- Solo se compila para la plataforma anfitriona.
+- La compilación AOT comprueba los tipos de TypeScript. En JavaScript compila sin comprobar tipos.
+- Los `require` nativos o dinámicos pueden necesitar flags extra (ver la documentación de Bun).
+- Al ejecutarse, el binario lee variables de entorno reales y `.env` (dotenv), como ya hace la app.
+
+`excli doctor` informa `compile needs Bun >= 1.5` cuando el proyecto lo usa y Bun falta o es anterior.
 
 ### `excli new component <type> <name>`
 

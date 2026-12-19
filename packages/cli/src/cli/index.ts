@@ -84,6 +84,7 @@ Options
   --force                           Replace files in a non-empty destination
   --yes                             Accept defaults without prompting
   --dry-run                         Show planned files without writing
+  --compile                         Add a standalone binary script (Bun >= 1.5)
   --cjs                             Alias for --module cjs
   --module esm|cjs                  Select JavaScript module output
   -h, --help                        Show this help
@@ -172,6 +173,7 @@ function scaffoldOptions(a: CliArgs): ScaffoldOptions {
     install: !bool(a, "no-install") && !bool(a, "dry-run"),
     git: !bool(a, "no-git"),
     template: text(a, "template", "") || undefined,
+    compile: bool(a, "compile"),
   };
 }
 const commonFlags = ["help", "h", "version", "v", "dry-run", "json"];
@@ -194,6 +196,7 @@ const flagsByCommand: Record<string, string[]> = {
     "no-git",
     "cjs",
     "module",
+    "compile",
     "name",
     "n",
     "flat",
@@ -370,9 +373,22 @@ async function chooseTemplate(args: CliArgs): Promise<void> {
         .toLowerCase();
       if (git === "n" || git === "no") args["no-git"] = true;
     }
+    await askCompile(args, (question) => prompt.question(question));
   } finally {
     prompt.close();
   }
+}
+export async function askCompile(
+  args: CliArgs,
+  ask: (question: string) => Promise<string>,
+): Promise<void> {
+  if (args.compile !== undefined) return;
+  const answer = (
+    await ask("Add a standalone binary script (Bun 1.5 AOT)? (y/N) [N]: ")
+  )
+    .trim()
+    .toLowerCase();
+  if (answer === "y" || answer === "yes") args.compile = true;
 }
 export async function selectAnswer(
   label: string,

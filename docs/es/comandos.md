@@ -18,6 +18,7 @@ Alias: `init`, `create`. Crea el proyecto en `./<project-name>`, o en el directo
 | `--agents` | lista separada por comas de `agents-md`, `claude`, `cursor`, `copilot`, o `none` | `agents-md,claude` |
 | `--install` / `--no-install` | instalar dependencias tras generar | instala |
 | `--git` / `--no-git` | `git init` y primer commit | git |
+| `--compile` | añade un script `compile` que genera un binario independiente (ver abajo) | desactivado |
 | `--template <id>` | usa un preset con nombre | ninguno |
 | `--force`, `--yes`, `--dry-run` | sobrescribir, omitir el asistente, mostrar sin escribir | desactivado |
 
@@ -35,6 +36,18 @@ Combinaciones inválidas:
 | `--template <id>` con un flag en conflicto | `--template <id> conflicts with --<flag> <value>` |
 
 `excli.json` guarda `lang`, `arch`, `orm`, `validation`, `agents`, `pm`, `sourceRoot`, `entry` y `db` (si hay ORM).
+
+## Binario independiente
+
+`excli new my-api --compile` añade el script `bun compile src/server.ts --outfile bin/server` (`src/server.js` en JavaScript), ignora `bin/` y guarda `"compile": true` en `excli.json`. Se genera con `<pm> run compile`.
+
+- Bun >= 1.5 solo hace falta para compilar. El binario se ejecuta sin Bun.
+- Solo se compila para la plataforma anfitriona.
+- La compilación AOT comprueba los tipos de TypeScript. En JavaScript compila sin comprobar tipos.
+- Los `require` nativos o dinámicos pueden necesitar flags extra (ver la documentación de Bun).
+- Al ejecutarse, el binario lee variables de entorno reales y `.env` (dotenv), como ya hace la app.
+
+`excli doctor` informa `compile needs Bun >= 1.5` cuando el proyecto lo usa y Bun falta o es anterior.
 
 ## `excli g <type> <name>`
 

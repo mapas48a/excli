@@ -78,7 +78,7 @@ excli new my-api --lang ts --arch mvc --orm prisma --validation zod --pm pnpm --
 
 ### Wizard
 
-When stdin is a terminal and you did not pass `--yes`, `excli new` asks questions. It skips every question you already answered with a flag. The order is: project name (Enter for the current directory), template id (Enter for a custom setup), language, architecture, ORM, database (only when you chose an ORM), validation, package manager, agent files, install dependencies, initialize git.
+When stdin is a terminal and you did not pass `--yes`, `excli new` asks questions. It skips every question you already answered with a flag. The order is: project name (Enter for the current directory), template id (Enter for a custom setup), language, architecture, ORM, database (only when you chose an ORM), validation, package manager, agent files, install dependencies, initialize git, add a standalone binary script (default no; not asked if you passed `--compile`).
 
 If you pick a template, the language, architecture, ORM and validation come from it. A flag that conflicts with the template is an error (`--template rest-mvc-js conflicts with --lang ts`).
 
@@ -102,6 +102,7 @@ Aliases: `init`, `create`. Creates the project in `./<project-name>`, or in the 
 | `--agents` | comma list of `agents-md`, `claude`, `cursor`, `copilot`, or `none` | `agents-md,claude` |
 | `--install` / `--no-install` | install dependencies after generating | install |
 | `--git` / `--no-git` | `git init` and a first commit | git |
+| `--compile` | add a `compile` script that builds a standalone binary (see below) | off |
 | `--template <id>` | use a named preset (see `excli templates`) | none |
 | `--force`, `--yes`, `--dry-run` | overwrite, skip the wizard, print without writing | off |
 
@@ -119,6 +120,18 @@ Invalid combinations are rejected with a message:
 | `--template <id>` with a conflicting flag | `--template <id> conflicts with --<flag> <value>` |
 
 `excli new` writes `excli.json` with your choices (`lang`, `arch`, `orm`, `validation`, `agents`, `pm`, `sourceRoot`, `entry`, plus `db` when you chose an ORM), so later commands are exact.
+
+### Standalone binary
+
+`excli new my-api --compile` adds the script `bun compile src/server.ts --outfile bin/server` (`src/server.js` for JavaScript), ignores `bin/` and records `"compile": true` in `excli.json`. Build it with `<pm> run compile`.
+
+- Bun >= 1.5 is needed only to build. The binary runs without Bun.
+- The build is for the host platform only.
+- AOT compilation type checks TypeScript. It builds JavaScript without type checking.
+- Native or dynamic requires may need extra flags (see the Bun docs).
+- At run time the binary reads real environment variables and `.env` (dotenv), as the app already does.
+
+`excli doctor` reports `compile needs Bun >= 1.5` when the project uses it and Bun is missing or older.
 
 ### `excli new component <type> <name>`
 

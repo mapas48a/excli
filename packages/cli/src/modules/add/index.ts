@@ -188,6 +188,9 @@ export function planAdd(input: {
       validation,
       "npm",
       input.folderMap,
+      input.config.compile === true
+        ? String(input.config.pm || "npm")
+        : undefined,
     ))
       files.set(path, content);
   return { config: finalConfig, manifest, files };

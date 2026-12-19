@@ -81,3 +81,35 @@ test("R6-3: ignores generated and build directories when checking imports", () =
     rmSync(root, { recursive: true, force: true });
   }
 });
+test("AC-doctor-02: compile projects need Bun 1.5 or newer", () => {
+  const root = mkdtempSync(join(tmpdir(), "excli-doctor-compile-"));
+  const detection = {
+    root,
+    hasPackage: true,
+    isExpress: true,
+    lang: "ts" as const,
+    module: "esm" as const,
+    arch: "mvc",
+    orm: "none",
+    validation: "none",
+    pm: "npm" as const,
+    sourceRoot: "src",
+    entry: "src/index.ts",
+    db: "",
+  };
+  const problem = "compile needs Bun >= 1.5";
+  try {
+    expect(doctorReport(detection, null).problems).toEqual([]);
+    writeFileSync(join(root, "excli.json"), '{"compile":true}');
+    for (const version of [null, "1.4.9", "0.8.1"])
+      expect(doctorReport(detection, version).problems).toEqual([problem]);
+    for (const version of ["1.5.0", "1.10.2", "2.0.0"])
+      expect(doctorReport(detection, version).problems).toEqual([]);
+    writeFileSync(join(root, "excli.json"), '{"compile":false}');
+    expect(doctorReport(detection, null).problems).toEqual([]);
+    writeFileSync(join(root, "excli.json"), "not json");
+    expect(doctorReport(detection, null).problems).toEqual([]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

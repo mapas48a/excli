@@ -33,6 +33,7 @@ export function agentFiles(
   validation: string,
   pm: string,
   folderMap?: string,
+  compilePm?: string,
 ): AgentFileMap {
   const files: AgentFileMap = new Map();
   if (selected.includes("none")) return files;
@@ -83,12 +84,15 @@ export function agentFiles(
   const specHint =
     arch === "sdd" ? `${runner} g spec <new-name>` : `${runner} g spec posts`;
   const body = `# Project instructions\n\nStack: ${stack}.\n\n## Folder map\n${tree}\nTests live in src/test/.${arch === "sdd" ? " Specifications live in specs/." : ""}\n\n## Naming\nUse lowercase kebab-case for names and paths. Resources use plural collection names, for example posts or billing/invoices.\n\n## Generation\nUse ${runner} g resource posts for a complete route, controller, schema, test, and repository wiring. Available types: ${types.join(", ")}.${standalone} Use ${specHint} for the specification.\n\n## Verify changes\nRun ${pm} run typecheck, ${pm} run build, and ${pm} run test. ${database}\n\nKeep secrets out of source control; set PORT and database credentials in .env.\n${arch === "sdd" ? "\n## SDD workflow\nRead and update a matching file in specs/, write a failing test in src/test/, implement the change, then run typecheck, build, and tests.\n" : ""}`;
+  const compileNote = compilePm
+    ? `\n\`${compilePm} run compile\` builds a standalone binary (Bun >= 1.5); like the app, it reads environment variables and \`.env\` (dotenv).\n`
+    : "";
   if (selected.includes("agents-md") || selected.includes("claude"))
-    files.set("AGENTS.md", body);
+    files.set("AGENTS.md", body + compileNote);
   if (selected.includes("claude")) {
     files.set(
       "CLAUDE.md",
-      `# Claude Code project guidance\n\nFollow [AGENTS.md](./AGENTS.md) as the project contract.\n\nUse the documented excli generator for new routes, resources, and components.\n\nBefore finishing, run the project's typecheck and tests; report the results.\n\nPlan schema changes, inspect generated diffs, and verify persistence after migrations.\n`,
+      `# Claude Code project guidance\n\nFollow [AGENTS.md](./AGENTS.md) as the project contract.\n\nUse the documented excli generator for new routes, resources, and components.\n\nBefore finishing, run the project's typecheck and tests; report the results.\n\nPlan schema changes, inspect generated diffs, and verify persistence after migrations.\n${compileNote}`,
     );
     files.set(
       ".claude/skills/excli-dev/SKILL.md",

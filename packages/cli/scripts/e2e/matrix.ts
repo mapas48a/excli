@@ -114,3 +114,41 @@ export function uniqueRuntimeCombos(combos: Combo[]): Combo[] {
     return true;
   });
 }
+
+export function compileRows(fast: boolean): Combo[] {
+  const row = (
+    id: string,
+    stack: Pick<Combo, "arch" | "lang" | "orm" | "db" | "cjs">,
+  ): Combo => ({ ...stack, id, validation: "zod", pm: "npm" });
+  const rows = [
+    row("compile-mvc-ts-none", {
+      arch: "mvc",
+      lang: "ts",
+      orm: "none",
+      db: "",
+      cjs: false,
+    }),
+    row("compile-layered-ts-drizzle", {
+      arch: "layered",
+      lang: "ts",
+      orm: "drizzle",
+      db: "sqlite",
+      cjs: false,
+    }),
+    row("compile-mvc-js-cjs-none", {
+      arch: "mvc",
+      lang: "js",
+      orm: "none",
+      db: "",
+      cjs: true,
+    }),
+    row("compile-mvc-ts-prisma", {
+      arch: "mvc",
+      lang: "ts",
+      orm: "prisma",
+      db: "sqlite",
+      cjs: false,
+    }),
+  ];
+  return fast ? rows.slice(0, 2) : rows;
+}
